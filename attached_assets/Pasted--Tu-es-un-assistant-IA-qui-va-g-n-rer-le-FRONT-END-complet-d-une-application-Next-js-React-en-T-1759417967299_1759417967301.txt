@@ -1,0 +1,95 @@
+```
+Tu es un assistant IA qui va générer le FRONT-END complet d’une application Next.js (React) en Tailwind CSS. 
+⚠️ Important : ne génère que le front, pas de backend. Fournis uniquement du code UI, des composants JSX, et des mocks/fixtures pour simuler les données.
+
+Objectif de l’app :
+- Application de cybersécurité qui scanne un site web selon les 10 vulnérabilités OWASP Top 10. 
+- Palette de couleurs : 
+  - Noir (#000000)
+  - Orange (#FF6A00)
+  - Blanc (#FFFFFF) uniquement pour le mode clair
+- Style moderne, minimaliste, mobile-first et full responsive (mobile → tablette → desktop).
+- Thème par défaut : sombre (fond noir, texte blanc/orange).
+- L’app doit comporter : landing page, inscription/connexion, dashboard utilisateur, page nouveau scan, suivi du scan (roadmap 10 étapes), rapport final.
+
+⚡ Pour rester organisé, divise ton travail en étapes. 
+À chaque étape, fournis :
+1. L’arborescence des fichiers créés ou modifiés.
+2. Le code JSX avec Tailwind.
+3. Explication rapide de comment tester dans Next.js.
+4. Fixtures/mock data si nécessaire.
+
+### Étape 1 — Setup du projet
+- Fournir la structure Next.js (pages/, components/, styles/).
+- Ajouter tailwind.config.js avec les couleurs personnalisées (noir, orange, blanc).
+- Configurer le dark mode (par défaut activé).
+- Ajouter un layout de base avec Header (logo, navigation minimale) et Footer.
+- README avec instructions pour lancer `npm run dev`.
+
+### Étape 2 — Landing page ("/")
+- Page de présentation de l’app : titre, description, 3 features en cards, bouton "S’inscrire" et "Se connecter".
+- Hero section qui montre que l’app fait le pont entre cybersécurité et IA.
+- Fond noir, accents orange.
+- Responsive design mobile-first (grid → flex sur desktop).
+
+### Étape 3 — Authentification ("/signup" et "/login")
+- Formulaires en Tailwind (email, mot de passe, nom d’entreprise optionnel).
+- Validation côté client (champs requis).
+- Messages d’erreur clairs.
+- Composants réutilisables : InputField, Button.
+- Design sombre (fond noir, boutons orange).
+
+### Étape 4 — Dashboard utilisateur ("/app")
+- Tableau de bord listant les scans existants (mock data).
+- Bouton "Nouveau scan".
+- Table ou cards affichant : site, date, statut, score.
+- **Sidebar moderne (fond noir, accents orange, texte clair).**
+  - Items inclus :
+    1. Dashboard
+    2. Nouveau Scan
+    3. Mes Scans
+    4. Rapports
+    5. Paramètres
+    6. Déconnexion (en bas de la sidebar)
+- Sidebar responsive :
+  - Mobile → menu hamburger repliable
+  - Desktop → sidebar fixe à gauche
+
+### Étape 5 — Nouveau scan ("/app/scan/new")
+- Formulaire pour entrer l’URL du site à scanner.
+- Options de scan (profondeur, sélection OWASP items, etc. avec toggles/checkboxes).
+- CTA "Démarrer le scan".
+- Design sombre, boutons orange.
+
+### Étape 6 — Suivi du scan ("/app/scan/[id]/progress")
+- Roadmap en 10 étapes correspondant aux vulnérabilités OWASP Top 10.
+- Chaque étape affiche son statut (Pending, In progress, Passed, Issue Found).
+- Simuler progression avec mock data (setInterval).
+- Barre de progression orange.
+- Fond noir, contrastes lisibles.
+
+### Étape 7 — Rapport final ("/app/scan/[id]/report")
+- Résumé global : cible, date, score, vulnérabilités par gravité.
+- Détails par étape avec findings et recommandations.
+- Bouton pour exporter en JSON/PDF (mock seulement).
+- Checklist de corrections.
+- Style sombre, accent orange.
+
+### Étape 8 — Améliorations UX & accessibilité
+- Ajout de loaders, skeletons, toasts (ex. succès/erreur).
+- Vérifier contrastes (fond noir, texte blanc/orange).
+- Ajout aria-labels et focus states pour accessibilité.
+- Exemple de test Jest/RTL pour le formulaire Login.
+
+### Étape 9 — Mock API & fixtures
+- Créer un dossier `/mocks` avec des JSON pour les scans.
+- Fournir un petit serveur mock (ou hooks avec `useEffect` simulant API).
+- Endpoints simulés : auth, liste des scans, progression d’un scan, rapport final.
+
+⚠️ Important : 
+- Ne pas inclure d’alerte email.
+- L’UI doit être claire et pédagogique.
+- Fournir le code par étape, pas tout en une fois.
+- Style : noir + orange (mode sombre par défaut), blanc uniquement si l’utilisateur active un mode clair.
+- Mobile-first : toujours concevoir d’abord pour téléphone, puis adapter pour grand écran.
+```
