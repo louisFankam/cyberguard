@@ -1,3 +1,4 @@
+import * as React from "react";
 import { useState } from "react";
 import { Link, Redirect, useRoute } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -58,11 +59,59 @@ export default function ScanReportPage() {
     return <Redirect to="/dashboard" />;
   }
 
-  const handleExportPDF = () => {
-    toast({
-      title: "PDF Export",
-      description: "PDF report generation will be implemented in a future update.",
-    });
+  const handleExportPDF = async () => {
+    if (!scanId) {
+      toast({
+        title: "Erreur",
+        description: "ID de scan non trouvé",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      // Show loading toast
+      const loadingToast = toast({
+        title: "Génération du PDF",
+        description: "Le rapport PDF est en cours de génération...",
+      });
+
+      // Fetch PDF from server
+      const response = await fetch(`/api/scans/${scanId}/pdf`, {
+        credentials: "include",
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || "Failed to generate PDF");
+      }
+
+      // Get PDF blob
+      const pdfBlob = await response.blob();
+
+      // Create download link
+      const url = URL.createObjectURL(pdfBlob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `cyberguard-report-${scan.url.replace(/[^a-z0-9]/gi, '-')}-${new Date().toISOString().split('T')[0]}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      // Show success toast
+      toast({
+        title: "PDF Généré",
+        description: "Le rapport PDF professionnel a été téléchargé avec succès.",
+      });
+    } catch (error: any) {
+      console.error("Error generating PDF:", error);
+      toast({
+        title: "Erreur",
+        description: error.message || "Échec de la génération du PDF",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleExportJSON = () => {
@@ -86,8 +135,8 @@ export default function ScanReportPage() {
     URL.revokeObjectURL(url);
     
     toast({
-      title: "Report Exported",
-      description: "JSON report has been downloaded successfully.",
+      title: "Rapport Exporté",
+      description: "Le rapport JSON a été téléchargé avec succès.",
     });
   };
 
@@ -109,38 +158,39 @@ export default function ScanReportPage() {
 
   const getScoreLabel = (score: number) => {
     if (score >= 90) return "Excellent";
-    if (score >= 80) return "Good";
-    if (score >= 70) return "Fair";
-    if (score >= 60) return "Poor";
-    return "Critical";
+    if (score >= 80) return "Bon";
+    if (score >= 70) return "Moyen";
+    if (score >= 50) return "Faible";
+    if (score >= 30) return "Risqué";
+    return "Critique";
   };
 
   const checklist = [
     {
       id: "ssl-renewal",
-      title: "Renew SSL/TLS certificates",
-      priority: "High",
+      title: "Renouveler les certificats SSL/TLS",
+      priority: "Élevée",
       estimatedTime: "1h",
       completed: false,
     },
     {
       id: "security-headers",
-      title: "Configure security HTTP headers",
-      priority: "Medium", 
+      title: "Configurer les en-têtes HTTP de sécurité",
+      priority: "Moyenne",
       estimatedTime: "2h",
       completed: false,
     },
     {
       id: "update-dependencies",
-      title: "Update JavaScript dependencies",
-      priority: "Medium",
-      estimatedTime: "4h", 
+      title: "Mettre à jour les dépendances JavaScript",
+      priority: "Moyenne",
+      estimatedTime: "4h",
       completed: false,
     },
     {
       id: "implement-csp",
-      title: "Implement Content Security Policy",
-      priority: "Medium",
+      title: "Implémenter une politique de sécurité de contenu",
+      priority: "Moyenne",
       estimatedTime: "3h",
       completed: false,
     },
@@ -176,16 +226,16 @@ export default function ScanReportPage() {
               <div className="flex items-center text-sm text-muted-foreground mb-2">
                 <Link href="/dashboard">
                   <a className="hover:text-foreground transition-colors" data-testid="link-dashboard">
-                    Dashboard
+                    Tableau de Bord
                   </a>
                 </Link>
                 <span className="mx-2">→</span>
-                <span>Security Report</span>
+                <span>Rapport de Sécurité</span>
               </div>
               
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
                 <div>
-                  <h1 className="text-3xl font-bold mb-2">Security Scan Report</h1>
+                  <h1 className="text-3xl font-bold mb-2">Rapport d'Analyse de Sécurité</h1>
                   <p className="text-muted-foreground font-mono text-sm" data-testid="text-scan-url">
                     {scan.url}
                   </p>
@@ -213,12 +263,12 @@ export default function ScanReportPage() {
               <div className="flex items-center gap-4 text-sm text-muted-foreground">
                 <span>
                   <span className="mr-1">📅</span>
-                  {scan.completedAt && new Date(scan.completedAt).toLocaleString()}
+                  {scan.completed_at && new Date(scan.completed_at).toLocaleString()}
                 </span>
                 <span>
                   <span className="mr-1">⏱️</span>
-                  Duration: {scan.createdAt && scan.completedAt && 
-                    `${Math.round((new Date(scan.completedAt).getTime() - new Date(scan.createdAt).getTime()) / 60000)} min`
+                  Durée: {scan.created_at && scan.completed_at &&
+                    `${Math.round((new Date(scan.completed_at).getTime() - new Date(scan.created_at).getTime()) / 60000)} min`
                   }
                 </span>
               </div>
@@ -228,19 +278,30 @@ export default function ScanReportPage() {
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
               <Card>
                 <CardContent className="p-6">
-                  <p className="text-sm text-muted-foreground mb-2">Overall Score</p>
+                  <p className="text-sm text-muted-foreground mb-2">Score de Sécurité</p>
                   <p className={`text-4xl font-bold ${getScoreColor(scan.score || 0)}`} data-testid="text-overall-score">
                     {scan.score}<span className="text-lg">/100</span>
                   </p>
                   <p className="text-xs text-muted-foreground mt-1">
                     {getScoreLabel(scan.score || 0)}
                   </p>
+                  <div className="mt-2">
+                    <div className="text-xs text-muted-foreground">
+                      <div className="flex items-center space-x-1 mb-1">
+                        <div className={`w-2 h-2 rounded-full ${scan.score && scan.score >= 80 ? 'bg-green-500' : scan.score && scan.score >= 50 ? 'bg-yellow-500' : 'bg-red-500'}`}></div>
+                        <span>{scan.score && scan.score >= 80 ? 'Sécurisé' : scan.score && scan.score >= 50 ? 'Attention requise' : 'Action immédiate requise'}</span>
+                      </div>
+                      <p className="text-xs">
+                        Basé sur les vulnérabilités trouvées et leur sévérité
+                      </p>
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
               
               <Card>
                 <CardContent className="p-6">
-                  <p className="text-sm text-muted-foreground mb-2">Critical Issues</p>
+                  <p className="text-sm text-muted-foreground mb-2">Problèmes Critiques</p>
                   <p className="text-4xl font-bold text-red-500" data-testid="text-critical-count">
                     {severityCounts.critical}
                   </p>
@@ -249,7 +310,7 @@ export default function ScanReportPage() {
               
               <Card>
                 <CardContent className="p-6">
-                  <p className="text-sm text-muted-foreground mb-2">High Priority</p>
+                  <p className="text-sm text-muted-foreground mb-2">Haute Priorité</p>
                   <p className="text-4xl font-bold text-yellow-500" data-testid="text-high-count">
                     {severityCounts.high}
                   </p>
@@ -258,7 +319,7 @@ export default function ScanReportPage() {
               
               <Card>
                 <CardContent className="p-6">
-                  <p className="text-sm text-muted-foreground mb-2">Tests Passed</p>
+                  <p className="text-sm text-muted-foreground mb-2">Tests Réussis</p>
                   <p className="text-4xl font-bold text-green-500" data-testid="text-passed-count">
                     {passedFindings.length}
                   </p>
@@ -269,7 +330,7 @@ export default function ScanReportPage() {
             {/* Severity Breakdown */}
             <Card className="mb-8">
               <CardHeader>
-                <CardTitle>Severity Breakdown</CardTitle>
+                <CardTitle>Répartition par Sévérité</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
@@ -277,10 +338,10 @@ export default function ScanReportPage() {
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm font-medium flex items-center gap-2">
                         <XCircle className="h-4 w-4 text-red-500" />
-                        Critical
+                        Critique
                       </span>
                       <span className="text-sm text-muted-foreground">
-                        {severityCounts.critical} {severityCounts.critical === 1 ? 'issue' : 'issues'}
+                        {severityCounts.critical} {severityCounts.critical === 1 ? 'problème' : 'problèmes'}
                       </span>
                     </div>
                     <div className="w-full bg-muted rounded-full h-3">
@@ -295,10 +356,10 @@ export default function ScanReportPage() {
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm font-medium flex items-center gap-2">
                         <AlertTriangle className="h-4 w-4 text-yellow-500" />
-                        High
+                        Élevé
                       </span>
                       <span className="text-sm text-muted-foreground">
-                        {severityCounts.high} {severityCounts.high === 1 ? 'issue' : 'issues'}
+                        {severityCounts.high} {severityCounts.high === 1 ? 'problème' : 'problèmes'}
                       </span>
                     </div>
                     <div className="w-full bg-muted rounded-full h-3">
@@ -313,10 +374,10 @@ export default function ScanReportPage() {
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm font-medium flex items-center gap-2">
                         <AlertTriangle className="h-4 w-4 text-primary" />
-                        Medium
+                        Moyen
                       </span>
                       <span className="text-sm text-muted-foreground">
-                        {severityCounts.medium} {severityCounts.medium === 1 ? 'issue' : 'issues'}
+                        {severityCounts.medium} {severityCounts.medium === 1 ? 'problème' : 'problèmes'}
                       </span>
                     </div>
                     <div className="w-full bg-muted rounded-full h-3">
@@ -331,7 +392,7 @@ export default function ScanReportPage() {
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm font-medium flex items-center gap-2">
                         <CheckCircle className="h-4 w-4 text-green-500" />
-                        Passed
+                        Réussi
                       </span>
                       <span className="text-sm text-muted-foreground">
                         {passedFindings.length} {passedFindings.length === 1 ? 'test' : 'tests'}
@@ -351,7 +412,7 @@ export default function ScanReportPage() {
             {/* Detailed Findings */}
             <Card className="mb-8">
               <CardHeader>
-                <CardTitle>Detailed Findings</CardTitle>
+                <CardTitle>Résultats Détaillés</CardTitle>
               </CardHeader>
               <CardContent>
                 {findingsLoading ? (
@@ -365,9 +426,9 @@ export default function ScanReportPage() {
                 ) : failedFindings.length === 0 ? (
                   <div className="text-center py-12">
                     <Shield className="h-12 w-12 text-green-500 mx-auto mb-4" />
-                    <h3 className="text-lg font-semibold mb-2 text-green-500">All Tests Passed!</h3>
+                    <h3 className="text-lg font-semibold mb-2 text-green-500">Tous les Tests Réussis !</h3>
                     <p className="text-muted-foreground">
-                      No security vulnerabilities were found in your website.
+                      Aucune vulnérabilité de sécurité n'a été trouvée sur votre site web.
                     </p>
                   </div>
                 ) : (
@@ -384,7 +445,7 @@ export default function ScanReportPage() {
             {failedFindings.length > 0 && (
               <Card className="mb-8">
                 <CardHeader>
-                  <CardTitle>Action Checklist</CardTitle>
+                  <CardTitle>Liste d'Actions</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
@@ -397,7 +458,7 @@ export default function ScanReportPage() {
                         <div className="flex-1">
                           <p className="font-medium">{item.title}</p>
                           <p className="text-xs text-muted-foreground mt-1">
-                            Priority: {item.priority} • Estimated time: {item.estimatedTime}
+                            Priorité: {item.priority} • Temps estimé: {item.estimatedTime}
                           </p>
                         </div>
                       </div>
@@ -406,11 +467,21 @@ export default function ScanReportPage() {
 
                   <div className="mt-6 pt-6 border-t border-border">
                     <div className="flex items-center justify-between">
-                      <p className="text-sm text-muted-foreground">
-                        Total estimated time: <span className="font-semibold text-foreground">10 hours</span>
-                      </p>
+                      <div className="space-y-1">
+                        <p className="text-sm text-muted-foreground">
+                          Temps total estimé: <span className="font-semibold text-foreground">10 heures</span>
+                        </p>
+                        <div className="text-xs text-muted-foreground bg-muted/50 p-2 rounded">
+                          <p className="font-medium">💡 Comprendre le score de sécurité:</p>
+                          <ul className="mt-1 space-y-1">
+                            <li>• <strong>90-100:</strong> Site sécurisé, aucune vulnérabilité critique</li>
+                            <li>• <strong>50-89:</strong> Attention requise, améliorations possibles</li>
+                            <li>• <strong>0-49:</strong> Action immédiate requise, risques élevés</li>
+                          </ul>
+                        </div>
+                      </div>
                       <Button size="sm" data-testid="button-mark-resolved">
-                        Mark as Resolved
+                        Marquer comme Résolu
                       </Button>
                     </div>
                   </div>
@@ -424,7 +495,7 @@ export default function ScanReportPage() {
                 <a className="flex-1">
                   <Button className="w-full glow-orange" data-testid="button-new-scan">
                     <Plus className="h-4 w-4 mr-2" />
-                    Run New Scan
+                    Lancer une Nouvelle Analyse
                   </Button>
                 </a>
               </Link>
@@ -432,7 +503,7 @@ export default function ScanReportPage() {
                 <a className="flex-1">
                   <Button variant="outline" className="w-full" data-testid="button-back-dashboard">
                     <ArrowLeft className="h-4 w-4 mr-2" />
-                    Back to Dashboard
+                    Retour au Tableau de Bord
                   </Button>
                 </a>
               </Link>

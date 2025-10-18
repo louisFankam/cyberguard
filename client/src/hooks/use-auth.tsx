@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getCurrentUser, login, signup, logout, AuthUser, AuthError } from "@/lib/auth";
-import { useToast } from "@/hooks/use-toast";
+import { useToast } from "@/hooks/use-notification";
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -33,11 +33,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     onSuccess: (userData) => {
       setUser(userData);
       queryClient.setQueryData(["/api/auth/me"], userData);
-      toast({ title: "Welcome back!", description: "Successfully logged in." });
+      toast({ title: "Bon retour !", description: "Connexion réussie." });
     },
     onError: (error: AuthError) => {
       toast({
-        title: "Login failed",
+        title: "Échec de connexion",
         description: error.message,
         variant: "destructive",
       });
@@ -50,11 +50,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     onSuccess: (userData) => {
       setUser(userData);
       queryClient.setQueryData(["/api/auth/me"], userData);
-      toast({ title: "Account created!", description: "Welcome to CyberGuard AI." });
+      toast({ title: "Compte créé !", description: "Bienvenue sur CyberGuard AI." });
     },
     onError: (error: AuthError) => {
       toast({
-        title: "Signup failed",
+        title: "Échec d'inscription",
         description: error.message,
         variant: "destructive",
       });
@@ -68,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       queryClient.setQueryData(["/api/auth/me"], null);
       queryClient.clear();
-      toast({ title: "Logged out", description: "See you next time!" });
+      toast({ title: "Déconnecté", description: "À la prochaine fois !" });
     },
   });
 

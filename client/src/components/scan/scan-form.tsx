@@ -13,10 +13,38 @@ import { Globe, Layers, Shield, Settings, Play, X } from "lucide-react";
 import { Link } from "wouter";
 
 const scanFormSchema = z.object({
-  url: z.string().url("Please enter a valid URL"),
-  name: z.string().optional(),
+  url: z.string()
+    .min(1, "L'URL est requise")
+    .regex(/^https?:\/\//, "L'URL doit commencer par http:// ou https://")
+    .refine(
+      (url) => {
+        try {
+          const urlObj = new URL(url);
+          return ['http:', 'https:'].includes(urlObj.protocol) &&
+                 urlObj.hostname.length > 0;
+        } catch {
+          return false;
+        }
+      },
+      "Veuillez entrer une URL valide (ex: https://example.com)"
+    )
+    .refine(
+      (url) => {
+        const blockedDomains = ['localhost', '127.0.0.1', '0.0.0.0', '::1'];
+        try {
+          const urlObj = new URL(url);
+          return !blockedDomains.includes(urlObj.hostname);
+        } catch {
+          return false;
+        }
+      },
+      "L'analyse de localhost n'est pas autorisée. Veuillez utiliser une URL publique."
+    ),
+  name: z.string()
+    .max(100, "Le nom de l'analyse doit contenir moins de 100 caractères")
+    .optional(),
   depth: z.enum(["quick", "standard", "deep"]).default("standard"),
-  vulnerabilities: z.array(z.string()).min(1, "Select at least one vulnerability to scan"),
+  vulnerabilities: z.array(z.string()).min(1, "Sélectionnez au moins une vulnérabilité à analyser"),
   followRedirects: z.boolean().default(true),
   checkSubdomains: z.boolean().default(false),
   checkSSL: z.boolean().default(true),
@@ -37,7 +65,7 @@ export default function ScanForm({ onSubmit, isLoading, owaspVulnerabilities }: 
       url: "",
       name: "",
       depth: "standard",
-      vulnerabilities: owaspVulnerabilities.map(v => v.id),
+      vulnerabilities: ["A03"], // Par défaut, seule l'injection est sélectionnée
       followRedirects: true,
       checkSubdomains: false,
       checkSSL: true,
@@ -50,6 +78,9 @@ export default function ScanForm({ onSubmit, isLoading, owaspVulnerabilities }: 
       name: data.name || undefined,
       depth: data.depth,
       vulnerabilities: data.vulnerabilities,
+      followRedirects: data.followRedirects,
+      checkSubdomains: data.checkSubdomains,
+      checkSSL: data.checkSSL,
     });
   };
 
@@ -67,20 +98,20 @@ export default function ScanForm({ onSubmit, isLoading, owaspVulnerabilities }: 
   const depthOptions = [
     {
       value: "quick",
-      title: "Quick Scan",
-      description: "~2 minutes • Surface-level check",
+      title: "Analyse Rapide",
+      description: "~2 minutes • Vérification de surface",
       icon: "⚡",
     },
     {
-      value: "standard", 
-      title: "Standard Scan",
-      description: "~5 minutes • Recommended depth",
+      value: "standard",
+      title: "Analyse Standard",
+      description: "~5 minutes • Profondeur recommandée",
       icon: "🎯",
     },
     {
       value: "deep",
-      title: "Deep Scan", 
-      description: "~15 minutes • Comprehensive analysis",
+      title: "Analyse Approfondie",
+      description: "~15 minutes • Analyse complète",
       icon: "🔍",
     },
   ];
@@ -90,7 +121,7 @@ export default function ScanForm({ onSubmit, isLoading, owaspVulnerabilities }: 
       <CardHeader>
         <CardTitle className="flex items-center space-x-2">
           <Shield className="h-5 w-5 text-primary" />
-          <span>Security Scan Configuration</span>
+          <span>Configuration de l'Analyse de Sécurité</span>
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -100,7 +131,7 @@ export default function ScanForm({ onSubmit, isLoading, owaspVulnerabilities }: 
             <div className="space-y-4">
               <h3 className="text-lg font-semibold flex items-center space-x-2">
                 <Globe className="h-5 w-5 text-primary" />
-                <span>Target Website</span>
+                <span>Site Web Cible</span>
               </h3>
               
               <div className="grid gap-4">
@@ -109,7 +140,7 @@ export default function ScanForm({ onSubmit, isLoading, owaspVulnerabilities }: 
                   name="url"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Website URL</FormLabel>
+                      <FormLabel>URL du Site Web</FormLabel>
                       <FormControl>
                         <div className="relative">
                           <Globe className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -122,7 +153,7 @@ export default function ScanForm({ onSubmit, isLoading, owaspVulnerabilities }: 
                         </div>
                       </FormControl>
                       <p className="text-xs text-muted-foreground">
-                        Enter the full URL including https://
+                        Entrez l'URL complète y compris https://
                       </p>
                       <FormMessage />
                     </FormItem>
@@ -135,7 +166,7 @@ export default function ScanForm({ onSubmit, isLoading, owaspVulnerabilities }: 
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>
-                        Scan Name <span className="text-muted-foreground text-xs">(Optional)</span>
+                        Nom de l'Analyse <span className="text-muted-foreground text-xs">(Optionnel)</span>
                       </FormLabel>
                       <FormControl>
                         <Input 
@@ -155,7 +186,7 @@ export default function ScanForm({ onSubmit, isLoading, owaspVulnerabilities }: 
             <div className="space-y-4">
               <h3 className="text-lg font-semibold flex items-center space-x-2">
                 <Layers className="h-5 w-5 text-primary" />
-                <span>Scan Depth</span>
+                <span>Profondeur d'Analyse</span>
               </h3>
               
               <FormField
@@ -209,7 +240,7 @@ export default function ScanForm({ onSubmit, isLoading, owaspVulnerabilities }: 
                   onClick={toggleAllVulnerabilities}
                   data-testid="button-toggle-all-vulnerabilities"
                 >
-                  {form.watch("vulnerabilities").length === owaspVulnerabilities.length ? "Deselect All" : "Select All"}
+                  {form.watch("vulnerabilities").length === owaspVulnerabilities.length ? "Tout Désélectionner" : "Tout Sélectionner"}
                 </Button>
               </div>
               
@@ -272,7 +303,7 @@ export default function ScanForm({ onSubmit, isLoading, owaspVulnerabilities }: 
             <div className="space-y-4">
               <h3 className="text-lg font-semibold flex items-center space-x-2">
                 <Settings className="h-5 w-5 text-primary" />
-                <span>Advanced Options</span>
+                <span>Options Avancées</span>
               </h3>
               
               <div className="space-y-4">
@@ -282,9 +313,9 @@ export default function ScanForm({ onSubmit, isLoading, owaspVulnerabilities }: 
                   render={({ field }) => (
                     <FormItem className="flex flex-row items-center justify-between p-4 bg-card border border-border rounded-lg">
                       <div className="space-y-0.5">
-                        <FormLabel className="text-base">Follow Redirects</FormLabel>
+                        <FormLabel className="text-base">Suivre les Redirections</FormLabel>
                         <div className="text-sm text-muted-foreground">
-                          Follow HTTP redirects during scan
+                          Suivre les redirections HTTP pendant l'analyse
                         </div>
                       </div>
                       <FormControl>
@@ -304,9 +335,9 @@ export default function ScanForm({ onSubmit, isLoading, owaspVulnerabilities }: 
                   render={({ field }) => (
                     <FormItem className="flex flex-row items-center justify-between p-4 bg-card border border-border rounded-lg">
                       <div className="space-y-0.5">
-                        <FormLabel className="text-base">Scan Subdomains</FormLabel>
+                        <FormLabel className="text-base">Analyser les Sous-domaines</FormLabel>
                         <div className="text-sm text-muted-foreground">
-                          Include discovered subdomains in scan
+                          Inclure les sous-domaines découverts dans l'analyse
                         </div>
                       </div>
                       <FormControl>
@@ -326,9 +357,9 @@ export default function ScanForm({ onSubmit, isLoading, owaspVulnerabilities }: 
                   render={({ field }) => (
                     <FormItem className="flex flex-row items-center justify-between p-4 bg-card border border-border rounded-lg">
                       <div className="space-y-0.5">
-                        <FormLabel className="text-base">Check SSL/TLS</FormLabel>
+                        <FormLabel className="text-base">Vérifier SSL/TLS</FormLabel>
                         <div className="text-sm text-muted-foreground">
-                          Validate SSL certificates and configuration
+                          Valider les certificats et configuration SSL
                         </div>
                       </div>
                       <FormControl>
@@ -355,12 +386,12 @@ export default function ScanForm({ onSubmit, isLoading, owaspVulnerabilities }: 
                 {isLoading ? (
                   <>
                     <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin mr-2" />
-                    Starting Scan...
+                    Démarrage de l'Analyse...
                   </>
                 ) : (
                   <>
                     <Play className="h-4 w-4 mr-2" />
-                    Start Scan
+                    Lancer l'Analyse
                   </>
                 )}
               </Button>
@@ -374,7 +405,7 @@ export default function ScanForm({ onSubmit, isLoading, owaspVulnerabilities }: 
                     data-testid="button-cancel"
                   >
                     <X className="h-4 w-4 mr-2" />
-                    Cancel
+                    Annuler
                   </Button>
                 </a>
               </Link>

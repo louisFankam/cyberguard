@@ -5,6 +5,10 @@ export interface AuthUser {
   email: string;
   name: string;
   company?: string;
+  role: string;
+  isActive: boolean;
+  lastLogin?: string;
+  scanCount: number;
 }
 
 export class AuthError extends Error {

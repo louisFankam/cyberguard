@@ -1,3 +1,4 @@
+import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Shield, Menu } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -12,7 +13,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
   if (!isMobile) return null;
 
   return (
-    <header className="bg-card border-b border-border">
+    <header className="bg-card border-b border-gray-800">
       <div className="flex items-center justify-between p-4">
         <Button
           variant="ghost"

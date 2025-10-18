@@ -1,6 +1,7 @@
+import * as React from "react";
 import { useState, useEffect } from "react";
 import { Link, Redirect, useRoute } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +9,7 @@ import { useAuth } from "@/hooks/use-auth";
 import Sidebar from "@/components/layout/sidebar";
 import Header from "@/components/layout/header";
 import ProgressRoadmap from "@/components/scan/progress-roadmap";
+import ScanProgressModal from "@/components/scan/scan-progress-modal";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Scan, VulnerabilityFinding } from "@shared/schema";
 import { ArrowLeft, Pause, X, Clock, BarChart3 } from "lucide-react";
@@ -17,6 +19,8 @@ export default function ScanProgressPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [match, params] = useRoute("/scan/:id/progress");
   const isMobile = useIsMobile();
+  const [showProgressModal, setShowProgressModal] = useState(false);
+  const [currentScanStep, setCurrentScanStep] = useState("");
   const scanId = params?.id;
 
   const { data: scan, isLoading: scanLoading, refetch } = useQuery<Scan>({
@@ -31,19 +35,71 @@ export default function ScanProgressPage() {
   const { data: findings = [], refetch: refetchFindings } = useQuery<VulnerabilityFinding[]>({
     queryKey: ["/api/scans", scanId, "findings"],
     enabled: !!scanId && !!user,
-    refetchInterval: (data) => {
+    refetchInterval: (query) => {
       // Only refetch if scan is still running
-      return scan?.status === "running" ? 3000 : false;
+      return query.state.data?.status === "running" ? 3000 : false;
     },
   });
 
-  // Auto-redirect to report when scan is completed
+  const cancelScanMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch(`/api/scans/${scanId}/cancel`, {
+        method: "POST",
+        credentials: "include",
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || "Échec de l'annulation du scan");
+      }
+
+      return response.json();
+    },
+    onSuccess: () => {
+      // Close modal and redirect to dashboard
+      setShowProgressModal(false);
+      window.location.href = "/dashboard";
+    },
+    onError: (error: Error) => {
+      console.error("Failed to cancel scan:", error);
+      // Could add a toast notification here
+    }
+  });
+
+  const handleCancelScan = () => {
+    if (window.confirm("Êtes-vous sûr de vouloir annuler ce scan ? Cette action ne peut pas être annulée.")) {
+      cancelScanMutation.mutate();
+    }
+  };
+
+  // Calculate current step based on progress
   useEffect(() => {
-    if (scan?.status === "completed") {
-      const timer = setTimeout(() => {
-        window.location.href = `/scan/${scanId}/report`;
-      }, 2000);
-      return () => clearTimeout(timer);
+    if (scan?.status === "running" && scan.progress) {
+      const owaspSteps = [
+        "A01 - Broken Access Control",
+        "A02 - Cryptographic Failures", 
+        "A03 - Injection",
+        "A04 - Insecure Design",
+        "A05 - Security Misconfiguration",
+        "A06 - Vulnerable Components",
+        "A07 - Authentication Failures",
+        "A08 - Software Integrity Failures",
+        "A09 - Security Logging Failures", 
+        "A10 - Server-Side Request Forgery"
+      ];
+      
+      const stepIndex = Math.min(Math.floor((scan.progress / 100) * owaspSteps.length), owaspSteps.length - 1);
+      setCurrentScanStep(owaspSteps[stepIndex]);
+    }
+  }, [scan?.progress, scan?.status]);
+
+  // Show modal when scan is running and close when completed
+  useEffect(() => {
+    if (scan?.status === "running") {
+      setShowProgressModal(true);
+    } else if (scan?.status === "completed" || scan?.status === "failed") {
+      // Close modal when scan is finished
+      setShowProgressModal(false);
     }
   }, [scan?.status, scanId]);
 
@@ -64,17 +120,17 @@ export default function ScanProgressPage() {
   }
 
   const getEstimatedTime = () => {
-    if (scan.status === "completed") return "Completed";
-    if (scan.status === "failed") return "Failed";
-    
+    if (scan.status === "completed") return "Terminé";
+    if (scan.status === "failed") return "Échoué";
+
     const progress = scan.progress || 0;
-    if (progress === 0) return "Starting...";
-    
+    if (progress === 0) return "Démarrage...";
+
     // Rough estimation based on progress
     const remainingSteps = 10 - Math.floor(progress / 10);
     const estimatedMinutes = remainingSteps * 0.5; // ~30 seconds per step
-    
-    if (estimatedMinutes < 1) return "Less than 1 minute";
+
+    if (estimatedMinutes < 1) return "Moins d'une minute";
     return `~${Math.ceil(estimatedMinutes)} minutes`;
   };
 
@@ -117,21 +173,21 @@ export default function ScanProgressPage() {
               <div className="flex items-center text-sm text-muted-foreground mb-2">
                 <Link href="/dashboard">
                   <a className="hover:text-foreground transition-colors" data-testid="link-dashboard">
-                    Dashboard
+                    Tableau de Bord
                   </a>
                 </Link>
                 <span className="mx-2">→</span>
-                <span>Scan Progress</span>
+                <span>Progression du Scan</span>
               </div>
               <div className="flex items-center justify-between">
                 <div>
-                  <h1 className="text-3xl font-bold mb-2">Security Scan in Progress</h1>
+                  <h1 className="text-3xl font-bold mb-2">Analyse de Sécurité en Cours</h1>
                   <p className="text-muted-foreground font-mono text-sm" data-testid="text-scan-url">
                     {scan.url}
                   </p>
                 </div>
                 <div className="text-right">
-                  <div className="text-sm text-muted-foreground mb-1">Progress</div>
+                  <div className="text-sm text-muted-foreground mb-1">Progression</div>
                   <div className={`text-3xl font-bold ${getStatusColor()}`} data-testid="text-progress">
                     {scan.progress || 0}%
                   </div>
@@ -144,11 +200,11 @@ export default function ScanProgressPage() {
               <CardContent className="p-6">
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <div className="text-sm text-muted-foreground mb-1">Overall Progress</div>
+                    <div className="text-sm text-muted-foreground mb-1">Progression Globale</div>
                     <div className="text-3xl font-bold">{scan.progress || 0}%</div>
                   </div>
                   <div className="text-right">
-                    <div className="text-sm text-muted-foreground mb-1">Estimated Time Remaining</div>
+                    <div className="text-sm text-muted-foreground mb-1">Temps Estimé Restant</div>
                     <div className="text-lg font-semibold text-primary" data-testid="text-estimated-time">
                       {getEstimatedTime()}
                     </div>
@@ -169,24 +225,24 @@ export default function ScanProgressPage() {
                     {scan.status === "running" && (
                       <>
                         <div className="w-2 h-2 bg-primary rounded-full animate-pulse" />
-                        <span>Scanning in progress...</span>
+                        <span>Scan en cours...</span>
                       </>
                     )}
                     {scan.status === "completed" && (
                       <>
                         <div className="w-2 h-2 bg-green-500 rounded-full" />
-                        <span>Scan completed successfully</span>
+                        <span>Scan terminé avec succès</span>
                       </>
                     )}
                     {scan.status === "failed" && (
                       <>
                         <div className="w-2 h-2 bg-red-500 rounded-full" />
-                        <span>Scan failed</span>
+                        <span>Scan échoué</span>
                       </>
                     )}
                   </div>
                   <div className="text-muted-foreground">
-                    Started at {scan.createdAt && new Date(scan.createdAt).toLocaleTimeString()}
+                    Démarré à {scan.created_at && new Date(scan.created_at).toLocaleTimeString()}
                   </div>
                 </div>
 
@@ -194,7 +250,7 @@ export default function ScanProgressPage() {
                   <div className="mt-4 p-4 bg-green-500/10 border border-green-500/20 rounded-lg">
                     <div className="flex items-center space-x-2 text-green-500 text-sm">
                       <BarChart3 className="h-4 w-4" />
-                      <span>Scan completed! Redirecting to report in a moment...</span>
+                      <span>Scan terminé ! Vous pouvez maintenant consulter le rapport complet.</span>
                     </div>
                   </div>
                 )}
@@ -205,7 +261,7 @@ export default function ScanProgressPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center space-x-2">
-                  <span>OWASP Top 10 Vulnerability Scan</span>
+                  <span>Scan des Vulnérabilités OWASP Top 10</span>
                   {scan.status === "running" && (
                     <Badge variant="secondary" className="bg-primary/10 text-primary">
                       <div className="w-2 h-2 bg-primary rounded-full animate-pulse mr-2" />
@@ -226,13 +282,15 @@ export default function ScanProgressPage() {
             {/* Action Buttons */}
             <div className="flex flex-col sm:flex-row gap-4 mt-8">
               {scan.status === "running" && (
-                <Button 
+                <Button
                   variant="destructive"
                   className="flex-1"
+                  onClick={handleCancelScan}
+                  disabled={cancelScanMutation.isPending}
                   data-testid="button-cancel-scan"
                 >
                   <X className="h-4 w-4 mr-2" />
-                  Cancel Scan
+                  {cancelScanMutation.isPending ? "Annulation..." : "Cancel Scan"}
                 </Button>
               )}
               
@@ -241,7 +299,7 @@ export default function ScanProgressPage() {
                   <a className="flex-1">
                     <Button className="w-full glow-orange" data-testid="button-view-report">
                       <BarChart3 className="h-4 w-4 mr-2" />
-                      View Full Report
+                      Voir le Rapport Complet
                     </Button>
                   </a>
                 </Link>
@@ -255,7 +313,7 @@ export default function ScanProgressPage() {
                     data-testid="button-back-dashboard"
                   >
                     <ArrowLeft className="h-4 w-4 mr-2" />
-                    Back to Dashboard
+                    Retour au Tableau de Bord
                   </Button>
                 </a>
               </Link>
@@ -263,6 +321,24 @@ export default function ScanProgressPage() {
           </div>
         </main>
       </div>
+
+      {/* Scan Progress Modal */}
+      <ScanProgressModal
+        isOpen={showProgressModal}
+        scanId={scanId}
+        currentStep={currentScanStep}
+        progress={scan?.progress || 0}
+        status={scan?.status}
+        onComplete={() => {
+          setShowProgressModal(false);
+          window.location.href = `/scan/${scanId}/report`;
+        }}
+        onNavigateToProgress={() => {
+          setShowProgressModal(false);
+          // Reste sur la page de progression déjà
+        }}
+        onCancel={handleCancelScan}
+      />
     </div>
   );
 }

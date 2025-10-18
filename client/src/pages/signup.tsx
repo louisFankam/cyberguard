@@ -1,3 +1,4 @@
+import * as React from "react";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useForm } from "react-hook-form";
@@ -12,14 +13,14 @@ import { Shield, Eye, EyeOff, ArrowLeft, User, Mail, Building } from "lucide-rea
 import { useAuth } from "@/hooks/use-auth";
 
 const signupSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  email: z.string().email("Please enter a valid email address"),
+  name: z.string().min(1, "Le nom est requis"),
+  email: z.string().email("Veuillez entrer une adresse email valide"),
   company: z.string().optional(),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  password: z.string().min(8, "Le mot de passe doit contenir au moins 8 caractères"),
   confirmPassword: z.string(),
-  terms: z.boolean().refine(val => val, "You must accept the terms of service"),
+  terms: z.boolean().refine(val => val, "Vous devez accepter les conditions d'utilisation"),
 }).refine(data => data.password === data.confirmPassword, {
-  message: "Passwords do not match",
+  message: "Les mots de passe ne correspondent pas",
   path: ["confirmPassword"],
 });
 
@@ -59,16 +60,18 @@ export default function SignupPage() {
 
   const getPasswordStrength = (password: string) => {
     let strength = 0;
-    if (password.length >= 8) strength++;
+    if (password.length >= 12) strength++;
+    if (password.length >= 16) strength++; // Bonus pour les très longs
     if (/[A-Z]/.test(password)) strength++;
+    if (/[a-z]/.test(password)) strength++;
     if (/[0-9]/.test(password)) strength++;
     if (/[^A-Za-z0-9]/.test(password)) strength++;
-    return strength;
+    return Math.min(strength, 5);
   };
 
   const passwordStrength = getPasswordStrength(form.watch("password") || "");
-  const strengthLabels = ["Weak", "Fair", "Good", "Strong"];
-  const strengthColors = ["bg-red-500", "bg-yellow-500", "bg-blue-500", "bg-green-500"];
+  const strengthLabels = ["Faible", "Correct", "Bon", "Fort", "Très Fort"];
+  const strengthColors = ["bg-red-500", "bg-orange-500", "bg-yellow-500", "bg-blue-500", "bg-green-500"];
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
@@ -78,8 +81,14 @@ export default function SignupPage() {
           <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center mx-auto mb-4">
             <Shield className="h-8 w-8 text-primary-foreground" />
           </div>
-          <h2 className="text-3xl font-bold mb-2">Create Account</h2>
-          <p className="text-muted-foreground">Start securing your website today</p>
+          <h2 className="text-3xl font-bold mb-2">Créer un Compte</h2>
+          <p className="text-muted-foreground">Commencez à sécuriser votre site web aujourd'hui</p>
+          <div className="mt-2 inline-flex items-center space-x-2 bg-green-500/10 text-green-600 rounded-full px-3 py-1 text-sm font-medium">
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+            </svg>
+            100% GRATUIT - Aucune Carte de Crédit Requise
+          </div>
         </div>
         
         {/* Signup Form */}
@@ -93,7 +102,7 @@ export default function SignupPage() {
                   name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Full Name</FormLabel>
+                      <FormLabel>Nom Complet</FormLabel>
                       <FormControl>
                         <div className="relative">
                           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -101,7 +110,7 @@ export default function SignupPage() {
                           </div>
                           <Input 
                             {...field} 
-                            placeholder="John Doe"
+                            placeholder="Jean Dupont"
                             className="pl-10"
                             data-testid="input-name"
                           />
@@ -118,7 +127,7 @@ export default function SignupPage() {
                   name="email"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Email Address</FormLabel>
+                      <FormLabel>Adresse Email</FormLabel>
                       <FormControl>
                         <div className="relative">
                           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -127,7 +136,7 @@ export default function SignupPage() {
                           <Input 
                             {...field} 
                             type="email" 
-                            placeholder="you@company.com"
+                            placeholder="vous@entreprise.com"
                             className="pl-10"
                             data-testid="input-email"
                           />
@@ -144,7 +153,7 @@ export default function SignupPage() {
                   name="company"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Company Name <span className="text-muted-foreground text-xs">(Optional)</span></FormLabel>
+                      <FormLabel>Nom de l'Entreprise <span className="text-muted-foreground text-xs">(Optionnel)</span></FormLabel>
                       <FormControl>
                         <div className="relative">
                           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -152,7 +161,7 @@ export default function SignupPage() {
                           </div>
                           <Input 
                             {...field} 
-                            placeholder="Acme Inc."
+                            placeholder="Entreprise SAS"
                             className="pl-10"
                             data-testid="input-company"
                           />
@@ -169,7 +178,7 @@ export default function SignupPage() {
                   name="password"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Password</FormLabel>
+                      <FormLabel>Mot de Passe</FormLabel>
                       <FormControl>
                         <div className="relative">
                           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -198,10 +207,10 @@ export default function SignupPage() {
                       {field.value && (
                         <div className="mt-2 space-y-1">
                           <div className="flex space-x-1">
-                            {[0, 1, 2, 3].map((level) => (
+                            {[0, 1, 2, 3, 4].map((level) => (
                               <div
                                 key={level}
-                                className={`h-1 w-1/4 rounded ${
+                                className={`h-1 w-1/5 rounded ${
                                   level < passwordStrength ? strengthColors[passwordStrength - 1] : "bg-muted"
                                 }`}
                               />
@@ -209,7 +218,7 @@ export default function SignupPage() {
                           </div>
                           <p className="text-xs text-muted-foreground">
                             {passwordStrength > 0 && `${strengthLabels[passwordStrength - 1]} - `}
-                            Use 8+ characters with a mix of letters, numbers & symbols
+                            Utilisez 12+ caractères avec majuscules, minuscules, chiffres et symboles
                           </p>
                         </div>
                       )}
@@ -224,7 +233,7 @@ export default function SignupPage() {
                   name="confirmPassword"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Confirm Password</FormLabel>
+                      <FormLabel>Confirmer le Mot de Passe</FormLabel>
                       <FormControl>
                         <div className="relative">
                           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -269,10 +278,10 @@ export default function SignupPage() {
                       </FormControl>
                       <div className="space-y-1 leading-none">
                         <FormLabel className="text-sm">
-                          I agree to the{" "}
-                          <a href="#" className="text-primary hover:underline">Terms of Service</a>{" "}
-                          and{" "}
-                          <a href="#" className="text-primary hover:underline">Privacy Policy</a>
+                          J'accepte les{" "}
+                          <a href="#" className="text-primary hover:underline">Conditions d'Utilisation</a>{" "}
+                          et la{" "}
+                          <a href="#" className="text-primary hover:underline">Politique de Confidentialité</a>
                         </FormLabel>
                       </div>
                     </FormItem>
@@ -286,7 +295,7 @@ export default function SignupPage() {
                   disabled={form.formState.isSubmitting}
                   data-testid="button-create-account"
                 >
-                  {form.formState.isSubmitting ? "Creating Account..." : "Create Account"}
+                  {form.formState.isSubmitting ? "Création du Compte..." : "Créer un Compte"}
                   <svg className="ml-2 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
                   </svg>
@@ -298,7 +307,7 @@ export default function SignupPage() {
                     <div className="w-full border-t border-border"></div>
                   </div>
                   <div className="relative flex justify-center text-sm">
-                    <span className="px-2 bg-card text-muted-foreground">Or sign up with</span>
+                    <span className="px-2 bg-card text-muted-foreground">Ou s'inscrire avec</span>
                   </div>
                 </div>
                 
@@ -326,9 +335,9 @@ export default function SignupPage() {
             {/* Sign In Link */}
             <div className="mt-6 text-center">
               <p className="text-sm text-muted-foreground">
-                Already have an account? {" "}
+                Déjà un compte ? {" "}
                 <Link href="/login">
-                  <a className="text-primary hover:underline font-semibold" data-testid="link-signin">Sign in</a>
+                  <a className="text-primary hover:underline font-semibold" data-testid="link-signin">Se connecter</a>
                 </Link>
               </p>
             </div>
@@ -340,7 +349,7 @@ export default function SignupPage() {
           <Link href="/">
             <a className="text-sm text-muted-foreground hover:text-foreground transition-colors inline-flex items-center space-x-1" data-testid="link-home">
               <ArrowLeft className="h-4 w-4" />
-              <span>Back to home</span>
+              <span>Retour à l'accueil</span>
             </a>
           </Link>
         </div>

@@ -1,15 +1,17 @@
-import { useState } from "react";
+import * as React from "react";
+import { useState, useEffect } from "react";
 import { Link, Redirect, useLocation } from "wouter";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/hooks/use-auth";
-import { useToast } from "@/hooks/use-toast";
+import { useToast } from "@/hooks/use-notification";
 import Sidebar from "@/components/layout/sidebar";
 import Header from "@/components/layout/header";
 import ScanForm from "@/components/scan/scan-form";
+import ScanProgressModal from "@/components/scan/scan-progress-modal";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { InsertScan } from "@shared/schema";
+import { InsertScan, Scan } from "@shared/schema";
 import { Info, Clock } from "lucide-react";
 
 export default function NewScanPage() {
@@ -18,10 +20,53 @@ export default function NewScanPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const isMobile = useIsMobile();
+  const [showProgressModal, setShowProgressModal] = useState(false);
+  const [createdScanId, setCreatedScanId] = useState("");
+  const [currentStep, setCurrentStep] = useState("Initialisation du scan...");
 
   const { data: owaspVulnerabilities = [] } = useQuery<typeof import("@shared/schema").owaspVulnerabilities>({
     queryKey: ["/api/owasp"],
   });
+
+  // Query pour suivre les données du scan en temps réel
+  const { data: scanData, isLoading: scanDataLoading } = useQuery<Scan>({
+    queryKey: ["/api/scans", createdScanId],
+    enabled: !!createdScanId && showProgressModal,
+    refetchInterval: (query) => {
+      // Rafraîchir toutes les 2 secondes si le scan est en cours
+      const data = query.state.data;
+      return data?.status === "running" ? 2000 : false;
+    },
+  });
+
+  // Mettre à jour l'état actuel du scan basé sur les données reçues
+  useEffect(() => {
+    if (scanData) {
+      if (scanData.status === "running" && scanData.progress) {
+        const owaspSteps = [
+          "A01 - Broken Access Control",
+          "A02 - Cryptographic Failures",
+          "A03 - Injection",
+          "A04 - Insecure Design",
+          "A05 - Security Misconfiguration",
+          "A06 - Vulnerable Components",
+          "A07 - Authentication Failures",
+          "A08 - Software Integrity Failures",
+          "A09 - Security Logging Failures",
+          "A10 - Server-Side Request Forgery"
+        ];
+
+        const stepIndex = Math.min(Math.floor((scanData.progress / 100) * owaspSteps.length), owaspSteps.length - 1);
+        setCurrentStep(owaspSteps[stepIndex]);
+      }
+
+      // Auto-redirection vers la page de progression si le scan est en cours
+      if (scanData.status === "running" && window.location.pathname === "/new-scan") {
+        setLocation(`/scan/${createdScanId}/progress`);
+        setShowProgressModal(false);
+      }
+    }
+  }, [scanData, createdScanId, setLocation]);
 
   const createScanMutation = useMutation({
     mutationFn: async (scanData: InsertScan) => {
@@ -41,18 +86,51 @@ export default function NewScanPage() {
     },
     onSuccess: (scan) => {
       toast({
-        title: "Scan Started",
-        description: `Security scan for ${scan.url} has been initiated.`,
+        title: "Analyse Démarrée",
+        description: `L'analyse de sécurité pour ${scan.url} a été initiée.`,
       });
-      setLocation(`/scan/${scan.id}/progress`);
+      setCreatedScanId(scan.id);
+      setShowProgressModal(true);
     },
     onError: (error: Error) => {
       toast({
-        title: "Failed to start scan",
+        title: "Échec du démarrage de l'analyse",
         description: error.message,
         variant: "destructive",
       });
     },
+  });
+
+  // Mutation pour annuler un scan
+  const cancelScanMutation = useMutation({
+    mutationFn: async (scanId: string) => {
+      const response = await fetch(`/api/scans/${scanId}/cancel`, {
+        method: "POST",
+        credentials: "include",
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || "Échec de l'annulation du scan");
+      }
+
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Scan Annulé",
+        description: "L'analyse de sécurité a été annulée avec succès.",
+      });
+      setShowProgressModal(false);
+      setCreatedScanId("");
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Échec de l'annulation",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
   });
 
   if (authLoading) {
@@ -98,8 +176,8 @@ export default function NewScanPage() {
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
             {/* Page Header */}
             <div className="mb-8">
-              <h1 className="text-3xl font-bold mb-2">New Security Scan</h1>
-              <p className="text-muted-foreground">Configure and launch a comprehensive OWASP security scan</p>
+              <h1 className="text-3xl font-bold mb-2">Nouvelle Analyse de Sécurité</h1>
+              <p className="text-muted-foreground">Configurez et lancez une analyse de sécurité OWASP complète</p>
             </div>
 
             <div className="grid gap-8 lg:grid-cols-3">
@@ -118,9 +196,9 @@ export default function NewScanPage() {
                     <div className="flex items-start space-x-3">
                       <Info className="h-5 w-5 text-primary mt-1" />
                       <div>
-                        <h4 className="font-semibold mb-2">What is OWASP Top 10?</h4>
+                        <h4 className="font-semibold mb-2">Qu'est-ce que l'OWASP Top 10 ?</h4>
                         <p className="text-sm text-muted-foreground">
-                          The OWASP Top 10 is a standard awareness document representing a broad consensus about the most critical security risks to web applications.
+                          L'OWASP Top 10 est un document de sensibilisation standard représentant un consensus large sur les risques de sécurité les plus critiques pour les applications web.
                         </p>
                       </div>
                     </div>
@@ -132,9 +210,9 @@ export default function NewScanPage() {
                     <div className="flex items-start space-x-3">
                       <Clock className="h-5 w-5 text-primary mt-1" />
                       <div>
-                        <h4 className="font-semibold mb-2">Scan Duration</h4>
+                        <h4 className="font-semibold mb-2">Durée d'Analyse</h4>
                         <p className="text-sm text-muted-foreground">
-                          Typical scans complete in 2-15 minutes depending on your site's complexity and the chosen scan depth.
+                          Les analyses typiques se terminent en 2-15 minutes selon la complexité de votre site et la profondeur d'analyse choisie.
                         </p>
                       </div>
                     </div>
@@ -144,36 +222,36 @@ export default function NewScanPage() {
                 {/* Quick Start Guide */}
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-lg">Quick Start Guide</CardTitle>
+                    <CardTitle className="text-lg">Guide de Démarrage Rapide</CardTitle>
                   </CardHeader>
                   <CardContent className="p-6 pt-0">
                     <div className="space-y-4 text-sm">
                       <div className="flex gap-3">
                         <div className="w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold">1</div>
                         <div>
-                          <p className="font-medium">Enter your website URL</p>
-                          <p className="text-muted-foreground text-xs">Include the full URL with https://</p>
+                          <p className="font-medium">Entrez l'URL de votre site web</p>
+                          <p className="text-muted-foreground text-xs">Incluez l'URL complète avec https://</p>
                         </div>
                       </div>
                       <div className="flex gap-3">
                         <div className="w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold">2</div>
                         <div>
-                          <p className="font-medium">Choose scan depth</p>
-                          <p className="text-muted-foreground text-xs">Standard is recommended for most sites</p>
+                          <p className="font-medium">Choisissez la profondeur d'analyse</p>
+                          <p className="text-muted-foreground text-xs">Standard est recommandé pour la plupart des sites</p>
                         </div>
                       </div>
                       <div className="flex gap-3">
                         <div className="w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold">3</div>
                         <div>
-                          <p className="font-medium">Select vulnerabilities</p>
-                          <p className="text-muted-foreground text-xs">All OWASP Top 10 selected by default</p>
+                          <p className="font-medium">Sélectionnez les vulnérabilités</p>
+                          <p className="text-muted-foreground text-xs">Tout OWASP Top 10 sélectionné par défaut</p>
                         </div>
                       </div>
                       <div className="flex gap-3">
                         <div className="w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold">4</div>
                         <div>
-                          <p className="font-medium">Start the scan</p>
-                          <p className="text-muted-foreground text-xs">Monitor progress in real-time</p>
+                          <p className="font-medium">Lancez l'analyse</p>
+                          <p className="text-muted-foreground text-xs">Surveillez la progression en temps réel</p>
                         </div>
                       </div>
                     </div>
@@ -184,6 +262,30 @@ export default function NewScanPage() {
           </div>
         </main>
       </div>
+
+      {/* Scan Progress Modal */}
+      <ScanProgressModal
+        isOpen={showProgressModal}
+        scanId={createdScanId}
+        currentStep={currentStep}
+        progress={scanData?.progress || 0}
+        status={scanData?.status || "pending"}
+        onComplete={() => {
+          setShowProgressModal(false);
+          if (scanData?.status === "completed") {
+            setLocation(`/scan/${createdScanId}/report`);
+          }
+        }}
+        onNavigateToProgress={() => {
+          setShowProgressModal(false);
+          setLocation(`/scan/${createdScanId}/progress`);
+        }}
+        onCancel={() => {
+          if (window.confirm("Êtes-vous sûr de vouloir annuler ce scan ? Cette action ne peut pas être annulée.")) {
+            cancelScanMutation.mutate(createdScanId);
+          }
+        }}
+      />
     </div>
   );
 }

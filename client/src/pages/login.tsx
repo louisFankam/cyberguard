@@ -1,3 +1,4 @@
+import * as React from "react";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useForm } from "react-hook-form";
@@ -12,8 +13,8 @@ import { Shield, Eye, EyeOff, ArrowLeft } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 
 const loginSchema = z.object({
-  email: z.string().email("Please enter a valid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
+  email: z.string().email("Veuillez entrer une adresse email valide"),
+  password: z.string().min(6, "Le mot de passe doit contenir au moins 6 caractères"),
   remember: z.boolean().default(false),
 });
 
@@ -50,8 +51,8 @@ export default function LoginPage() {
           <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center mx-auto mb-4">
             <Shield className="h-8 w-8 text-primary-foreground" />
           </div>
-          <h2 className="text-3xl font-bold mb-2">Welcome Back</h2>
-          <p className="text-muted-foreground">Sign in to your CyberGuard AI account</p>
+          <h2 className="text-3xl font-bold mb-2">Bon Retour</h2>
+          <p className="text-muted-foreground">Connectez-vous à votre compte CyberGuard AI</p>
         </div>
         
         {/* Login Form */}
@@ -65,7 +66,7 @@ export default function LoginPage() {
                   name="email"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Email Address</FormLabel>
+                      <FormLabel>Adresse Email</FormLabel>
                       <FormControl>
                         <div className="relative">
                           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -93,7 +94,7 @@ export default function LoginPage() {
                   name="password"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Password</FormLabel>
+                      <FormLabel>Mot de passe</FormLabel>
                       <FormControl>
                         <div className="relative">
                           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -138,12 +139,12 @@ export default function LoginPage() {
                           />
                         </FormControl>
                         <div className="space-y-1 leading-none">
-                          <FormLabel className="text-sm font-normal">Remember me</FormLabel>
+                          <FormLabel className="text-sm font-normal">Se souvenir de moi</FormLabel>
                         </div>
                       </FormItem>
                     )}
                   />
-                  <a href="#" className="text-sm text-primary hover:underline">Forgot password?</a>
+                  <a href="#" className="text-sm text-primary hover:underline">Mot de passe oublié ?</a>
                 </div>
                 
                 {/* Submit Button */}
@@ -153,7 +154,7 @@ export default function LoginPage() {
                   disabled={form.formState.isSubmitting}
                   data-testid="button-signin"
                 >
-                  {form.formState.isSubmitting ? "Signing In..." : "Sign In"}
+                  {form.formState.isSubmitting ? "Connexion..." : "Se connecter"}
                   <svg className="ml-2 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
                   </svg>
@@ -165,7 +166,7 @@ export default function LoginPage() {
                     <div className="w-full border-t border-border"></div>
                   </div>
                   <div className="relative flex justify-center text-sm">
-                    <span className="px-2 bg-card text-muted-foreground">Or continue with</span>
+                    <span className="px-2 bg-card text-muted-foreground">Ou continuer avec</span>
                   </div>
                 </div>
                 
@@ -193,9 +194,9 @@ export default function LoginPage() {
             {/* Sign Up Link */}
             <div className="mt-6 text-center">
               <p className="text-sm text-muted-foreground">
-                Don't have an account? {" "}
+                Pas encore de compte ? {" "}
                 <Link href="/signup">
-                  <a className="text-primary hover:underline font-semibold" data-testid="link-signup">Sign up for free</a>
+                  <a className="text-primary hover:underline font-semibold" data-testid="link-signup">Créer un compte gratuit</a>
                 </Link>
               </p>
             </div>
@@ -207,7 +208,7 @@ export default function LoginPage() {
           <Link href="/">
             <a className="text-sm text-muted-foreground hover:text-foreground transition-colors inline-flex items-center space-x-1" data-testid="link-home">
               <ArrowLeft className="h-4 w-4" />
-              <span>Back to home</span>
+              <span>Retour à l'accueil</span>
             </a>
           </Link>
         </div>

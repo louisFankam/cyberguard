@@ -58,10 +58,50 @@
   --chart-5: hsl(340 75% 55%);
 }
 
-@layer base {
-  * {
-    @apply border-border;
+/* Animations for scan progress modal */
+@keyframes slideRight {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
   }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(600px);
+    opacity: 0;
+  }
+}
+
+@keyframes scan-pulse {
+  0%, 100% {
+    opacity: 0.3;
+    transform: scaleX(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1.5);
+  }
+}
+
+@keyframes glow {
+  0%, 100% {
+    box-shadow: 0 0 5px 2px rgba(59, 130, 246, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 20px 5px rgba(59, 130, 246, 0.8);
+  }
+}
+
+.scan-progress-container .scan-line {
+  animation: slideRight 2s ease-in-out infinite;
+}
+
+.scan-progress-container .pulse-glow {
+  animation: glow 1.5s ease-in-out infinite alternate;
+}
+
+@layer base {
   body {
     @apply bg-background text-foreground font-sans;
     font-family: 'Inter', system-ui, sans-serif;
