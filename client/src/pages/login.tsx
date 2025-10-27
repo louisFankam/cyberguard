@@ -11,6 +11,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Checkbox } from "@/components/ui/checkbox";
 import { Shield, Eye, EyeOff, ArrowLeft } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { useAuthNotification, AuthNotification } from "@/components/auth/auth-notification";
 
 const loginSchema = z.object({
   email: z.string().email("Veuillez entrer une adresse email valide"),
@@ -24,6 +25,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [, setLocation] = useLocation();
   const { login } = useAuth();
+  const { notification, showSuccess, showError, closeNotification } = useAuthNotification();
 
   const form = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
@@ -37,9 +39,23 @@ export default function LoginPage() {
   const onSubmit = async (data: LoginFormData) => {
     try {
       await login(data.email, data.password);
-      setLocation("/dashboard");
-    } catch (error) {
-      // Error is handled by the auth hook
+
+      showSuccess("Connexion réussie !", {
+        label: "Aller au tableau de bord",
+        onClick: () => setLocation("/dashboard")
+      });
+
+      setTimeout(() => {
+        setLocation("/dashboard");
+      }, 1500);
+
+    } catch (error: any) {
+      showError(error.message || "Échec de la connexion", {
+        retry: {
+          label: "Réessayer",
+          onClick: () => form.handleSubmit(onSubmit)()
+        }
+      });
     }
   };
 
@@ -213,6 +229,12 @@ export default function LoginPage() {
           </Link>
         </div>
       </div>
-    </div>
+
+    {/* Auth Notification */}
+    <AuthNotification
+      notification={notification}
+      onClose={closeNotification}
+    />
+  </div>
   );
 }

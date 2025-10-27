@@ -13,16 +13,36 @@ import Header from "@/components/layout/header";
 import VulnerabilityCard from "@/components/scan/vulnerability-card";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Scan, VulnerabilityFinding } from "@shared/schema";
-import { 
-  ArrowLeft, 
-  Download, 
-  FileText, 
-  BarChart3, 
+import {
+  getScoreColor,
+  getScoreLabel,
+  getScoreBadge,
+  getSecurityLevel,
+  getScoreExplanation,
+  getIconComponent
+} from "@/lib/score-utils";
+import {
+  ArrowLeft,
+  Download,
+  FileText,
+  BarChart3,
   Shield,
   CheckCircle,
   AlertTriangle,
   XCircle,
-  Plus 
+  Plus,
+  Clock,
+  TrendingUp,
+  Calendar,
+  Info,
+  Target,
+  Zap,
+  ShieldCheck,
+  AlertCircle,
+  CheckSquare,
+  XSquare,
+  List,
+  ChevronRight
 } from "lucide-react";
 
 export default function ScanReportPage() {
@@ -150,19 +170,47 @@ export default function ScanReportPage() {
   const failedFindings = findings.filter(f => f.status === "failed");
   const passedFindings = findings.filter(f => f.status === "passed");
 
-  const getScoreColor = (score: number) => {
-    if (score >= 90) return "text-green-500";
-    if (score >= 70) return "text-yellow-500";
-    return "text-red-500";
+  // Utiliser les fonctions utilitaires unifiées
+  const scoreBadge = getScoreBadge(scan.score || 0);
+  const securityLevel = getSecurityLevel(scan.score || 0);
+  const scoreExplanation = getScoreExplanation();
+
+  // Composant pour afficher l'icône appropriée
+  const ScoreIcon = ({ iconName, className = "h-4 w-4" }: { iconName: string; className?: string }) => {
+    switch (iconName) {
+      case 'shield-check':
+        return <ShieldCheck className={className} />;
+      case 'check-circle':
+        return <CheckCircle className={className} />;
+      case 'alert-triangle':
+        return <AlertTriangle className={className} />;
+      case 'x-circle':
+        return <XCircle className={className} />;
+      case 'clock':
+        return <Clock className={className} />;
+      default:
+        return <Info className={className} />;
+    }
   };
 
-  const getScoreLabel = (score: number) => {
-    if (score >= 90) return "Excellent";
-    if (score >= 80) return "Bon";
-    if (score >= 70) return "Moyen";
-    if (score >= 50) return "Faible";
-    if (score >= 30) return "Risqué";
-    return "Critique";
+  // Composant Badge avec icône
+  const IconBadge = ({ score, className = "" }: { score: number | null | undefined; className?: string }) => {
+    if (!score && score !== 0) {
+      return (
+        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs ${className}`}>
+          <Clock className="h-3 w-3 mr-1" />
+          N/A
+        </span>
+      );
+    }
+
+    const badge = getScoreBadge(score);
+    return (
+      <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs ${badge.bgColor} ${badge.color} ${className}`}>
+        <ScoreIcon iconName={badge.icon} className="h-3 w-3 mr-1" />
+        {securityLevel}
+      </span>
+    );
   };
 
   const checklist = [
@@ -261,12 +309,12 @@ export default function ScanReportPage() {
               </div>
               
               <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                <span>
-                  <span className="mr-1">📅</span>
+                <span className="flex items-center gap-1">
+                  <Calendar className="h-4 w-4" />
                   {scan.completed_at && new Date(scan.completed_at).toLocaleString()}
                 </span>
-                <span>
-                  <span className="mr-1">⏱️</span>
+                <span className="flex items-center gap-1">
+                  <Clock className="h-4 w-4" />
                   Durée: {scan.created_at && scan.completed_at &&
                     `${Math.round((new Date(scan.completed_at).getTime() - new Date(scan.created_at).getTime()) / 60000)} min`
                   }
@@ -298,7 +346,7 @@ export default function ScanReportPage() {
                   </div>
                 </CardContent>
               </Card>
-              
+
               <Card>
                 <CardContent className="p-6">
                   <p className="text-sm text-muted-foreground mb-2">Problèmes Critiques</p>
@@ -307,7 +355,7 @@ export default function ScanReportPage() {
                   </p>
                 </CardContent>
               </Card>
-              
+
               <Card>
                 <CardContent className="p-6">
                   <p className="text-sm text-muted-foreground mb-2">Haute Priorité</p>
@@ -316,7 +364,7 @@ export default function ScanReportPage() {
                   </p>
                 </CardContent>
               </Card>
-              
+
               <Card>
                 <CardContent className="p-6">
                   <p className="text-sm text-muted-foreground mb-2">Tests Réussis</p>
@@ -425,7 +473,7 @@ export default function ScanReportPage() {
                   </div>
                 ) : failedFindings.length === 0 ? (
                   <div className="text-center py-12">
-                    <Shield className="h-12 w-12 text-green-500 mx-auto mb-4" />
+                    <ShieldCheck className="h-12 w-12 text-green-500 mx-auto mb-4" />
                     <h3 className="text-lg font-semibold mb-2 text-green-500">Tous les Tests Réussis !</h3>
                     <p className="text-muted-foreground">
                       Aucune vulnérabilité de sécurité n'a été trouvée sur votre site web.
@@ -471,13 +519,24 @@ export default function ScanReportPage() {
                         <p className="text-sm text-muted-foreground">
                           Temps total estimé: <span className="font-semibold text-foreground">10 heures</span>
                         </p>
-                        <div className="text-xs text-muted-foreground bg-muted/50 p-2 rounded">
-                          <p className="font-medium">💡 Comprendre le score de sécurité:</p>
-                          <ul className="mt-1 space-y-1">
-                            <li>• <strong>90-100:</strong> Site sécurisé, aucune vulnérabilité critique</li>
-                            <li>• <strong>50-89:</strong> Attention requise, améliorations possibles</li>
-                            <li>• <strong>0-49:</strong> Action immédiate requise, risques élevés</li>
-                          </ul>
+                        <div className="text-xs text-muted-foreground bg-muted/50 p-3 rounded">
+                          <div className="flex items-center gap-2 mb-2">
+                            <Info className="h-4 w-4" />
+                            <p className="font-medium">Comprendre le score de sécurité:</p>
+                          </div>
+                          <div className="space-y-2">
+                            {scoreExplanation.ranges.map((range) => (
+                              <div key={range.label} className="flex items-start space-x-2">
+                                <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ${range.bgColor} ${range.color} mt-0.5`}>
+                                  {range.min}-{range.max}
+                                </span>
+                                <div>
+                                  <span className="font-medium">{range.label}</span>
+                                  <p className="text-xs mt-0.5">{range.description}</p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
                         </div>
                       </div>
                       <Button size="sm" data-testid="button-mark-resolved">

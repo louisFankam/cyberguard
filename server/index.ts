@@ -1,6 +1,14 @@
+// Load environment variables FIRST before any other imports
+import { config } from "dotenv";
+config();
+
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { storage } from "./storage";
+
+// Initialize storage after environment variables are loaded
+storage.init().catch(console.error);
 
 const app = express();
 

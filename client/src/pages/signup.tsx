@@ -11,6 +11,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Checkbox } from "@/components/ui/checkbox";
 import { Shield, Eye, EyeOff, ArrowLeft, User, Mail, Building } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { useAuthNotification, AuthNotification } from "@/components/auth/auth-notification";
 
 const signupSchema = z.object({
   name: z.string().min(1, "Le nom est requis"),
@@ -31,6 +32,7 @@ export default function SignupPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [, setLocation] = useLocation();
   const { signup } = useAuth();
+  const { notification, showSuccess, showError, closeNotification } = useAuthNotification();
 
   const form = useForm<SignupFormData>({
     resolver: zodResolver(signupSchema),
@@ -52,9 +54,23 @@ export default function SignupPage() {
         company: data.company,
         password: data.password,
       });
-      setLocation("/dashboard");
-    } catch (error) {
-      // Error is handled by the auth hook
+
+      showSuccess("Compte créé avec succès !", {
+        label: "Aller au tableau de bord",
+        onClick: () => setLocation("/dashboard")
+      });
+
+      setTimeout(() => {
+        setLocation("/dashboard");
+      }, 1500);
+
+    } catch (error: any) {
+      showError(error.message || "Échec de la création du compte", {
+        retry: {
+          label: "Réessayer",
+          onClick: () => form.handleSubmit(onSubmit)()
+        }
+      });
     }
   };
 
@@ -354,6 +370,12 @@ export default function SignupPage() {
           </Link>
         </div>
       </div>
-    </div>
+
+    {/* Auth Notification */}
+    <AuthNotification
+      notification={notification}
+      onClose={closeNotification}
+    />
+  </div>
   );
 }

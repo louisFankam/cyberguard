@@ -1,6 +1,7 @@
 import type { User, InsertUser, Scan, InsertScan, VulnerabilityFinding, AdminLog, SystemMetrics, AdminConfig } from "@shared/schema";
 import { userSchema, scanSchema, vulnerabilityFindingSchema } from "@shared/schema";
 import mysql from "mysql2/promise";
+import { MigrationService } from "./services/migrationService";
 
 export interface IStorage {
   // User methods
@@ -53,9 +54,15 @@ export interface IStorage {
 }
 
 export class MySqlStorage implements IStorage {
-  private db: mysql.Connection;
+  private db: mysql.Pool;
 
   constructor() {
+    // Don't initialize in constructor - wait for init() method
+  }
+
+  private initializeConnection() {
+    if (this.db) return; // Already initialized
+
     this.db = mysql.createPool({
       host: process.env.DB_HOST || 'localhost',
       user: process.env.DB_USER || 'root',
@@ -68,6 +75,7 @@ export class MySqlStorage implements IStorage {
   }
 
   async init() {
+    this.initializeConnection();
     await this.db.execute(`
       CREATE TABLE IF NOT EXISTS users (
         id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
@@ -351,9 +359,15 @@ export class MySqlStorage implements IStorage {
 
   async createUser(user: InsertUser): Promise<User> {
     const id = `user_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
+
+    // Hash the password before storing
+    const bcrypt = await import('bcrypt');
+    const saltRounds = 10;
+    const hashedPassword = await bcrypt.hash(user.password, saltRounds);
+
     await this.db.execute(
       'INSERT INTO users (id, email, password, name, company) VALUES (?, ?, ?, ?, ?)',
-      [id, user.email, user.password, user.name, user.company || null]
+      [id, user.email, hashedPassword, user.name, user.company || null]
     );
     return await this.getUser(id) as User;
   }
@@ -1032,4 +1046,3 @@ export class MySqlStorage implements IStorage {
 }
 
 export const storage = new MySqlStorage();
-storage.init().catch(console.error);

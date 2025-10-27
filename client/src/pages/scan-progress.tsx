@@ -8,7 +8,6 @@ import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/use-auth";
 import Sidebar from "@/components/layout/sidebar";
 import Header from "@/components/layout/header";
-import ProgressRoadmap from "@/components/scan/progress-roadmap";
 import ScanProgressModal from "@/components/scan/scan-progress-modal";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Scan, VulnerabilityFinding } from "@shared/schema";
@@ -271,11 +270,27 @@ export default function ScanProgressPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-6">
-                <ProgressRoadmap 
-                  findings={findings}
-                  scanStatus={scan.status}
-                  progress={scan.progress || 0}
-                />
+                <div className="space-y-4">
+                  {findings.length > 0 ? (
+                    <div className="space-y-2">
+                      <h4 className="font-medium">Vulnérabilités détectées ({findings.length})</h4>
+                      {findings.map((finding) => (
+                        <div key={finding.id} className="p-3 bg-muted/30 rounded-lg">
+                          <div className="flex items-center justify-between">
+                            <span className="font-medium">{finding.title}</span>
+                            <Badge variant={finding.severity === 'critical' ? 'destructive' :
+                                           finding.severity === 'high' ? 'destructive' :
+                                           finding.severity === 'medium' ? 'secondary' : 'outline'}>
+                              {finding.severity}
+                            </Badge>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-muted-foreground">Aucune vulnérabilité détectée pour le moment</p>
+                  )}
+                </div>
               </CardContent>
             </Card>
 
