@@ -84,61 +84,248 @@ export class EnhancedClaudeService {
   }
 
   /**
-   * Validation robuste de la réponse JSON
+   * Validation robuste de la réponse JSON avec gestion d'erreur détaillée
    */
   private validateAndParseResponse(content: string): ClaudeResponse {
+    console.log(`🔍 Parsing Claude response (${content.length} characters)`);
+
     try {
-      // Nettoyer le contenu
-      const cleanContent = content
-        .replace(/[\u0000-\u001F\u007F-\u009F]/g, '') // Supprimer les caractères de contrôle
-        .replace(/\\n/g, '\\\\n') // Échapper les newlines
-        .replace(/\\t/g, '\\\\t') // Échapper les tabs
-        .trim();
+      // Nettoyer et valider le contenu
+      const cleanContent = this.sanitizeResponseContent(content);
+      console.log(`🧹 Content sanitized successfully`);
 
       // Essayer de parser directement
       let claudeResponse = JSON.parse(cleanContent);
+      console.log(`✅ Direct JSON parsing successful`);
 
-      // Valider la structure
-      if (!claudeResponse?.structured_response?.scan_results) {
-        throw new Error("Invalid response structure: missing structured_response.scan_results");
-      }
-
-      // Valider que scan_results est un tableau
-      if (!Array.isArray(claudeResponse.structured_response.scan_results)) {
-        throw new Error("Invalid response structure: scan_results is not an array");
-      }
+      // Validation structurelle stricte
+      this.validateResponseStructure(claudeResponse);
+      console.log(`✅ Response structure validation passed`);
 
       return claudeResponse;
+
     } catch (parseError: any) {
-      console.warn("Direct JSON parsing failed, attempting extraction:", parseError.message);
+      console.error(`❌ JSON parsing failed: ${parseError.message}`);
 
-      // Essayer d'extraire le JSON du texte
-      const jsonPatterns = [
-        /\{[\s\S]*\}/, // JSON standard
-        /```json\s*(\{[\s\S]*\})\s*```/, // JSON dans code block
-        /"structured_response":\s*(\{[\s\S]*\})/ // JSON partiel
-      ];
-
-      for (const pattern of jsonPatterns) {
-        const match = content.match(pattern);
-        if (match) {
-          try {
-            const extractedJson = match[1] || match[0];
-            const claudeResponse = JSON.parse(extractedJson);
-
-            if (claudeResponse?.structured_response?.scan_results) {
-              console.log("Successfully extracted JSON using pattern:", pattern);
-              return claudeResponse;
-            }
-          } catch (extractionError: any) {
-            console.warn("Pattern extraction failed:", extractionError.message);
-            continue;
-          }
-        }
+      // Tentatives d'extraction avec patterns multiples
+      const extractionResult = this.attemptJsonExtraction(content);
+      if (extractionResult) {
+        console.log(`✅ JSON extraction successful with fallback method`);
+        return extractionResult;
       }
 
-      throw new Error(`Unable to parse valid JSON response: ${parseError.message}`);
+      // Si toutes les tentatives échouent, erreur détaillée
+      const errorDetails = this.generateParsingErrorDetails(content, parseError);
+      throw new Error(`Échec du parsing de la réponse Claude: ${errorDetails}`);
     }
+  }
+
+  /**
+   * Nettoyage du contenu de la réponse
+   */
+  private sanitizeResponseContent(content: string): string {
+    return content
+      .replace(/[\u0000-\u001F\u007F-\u009F]/g, '') // Supprimer les caractères de contrôle
+      .replace(/\\n/g, '\\\\n') // Échapper les newlines
+      .replace(/\\t/g, '\\\\t') // Échapper les tabs
+      .replace(/\\r/g, '\\\\r') // Échapper les retours chariot
+      .replace(/\\b/g, '\\\\b') // Échapper les backspaces
+      .replace(/\\f/g, '\\\\f') // Échapper les form feeds
+      .trim();
+  }
+
+  /**
+   * Validation stricte de la structure de la réponse
+   */
+  private validateResponseStructure(response: any): void {
+    if (!response) {
+      throw new Error("Réponse vide ou nulle");
+    }
+
+    if (!response.structured_response) {
+      throw new Error("Structure manquante: structured_response");
+    }
+
+    if (!response.structured_response.scan_results) {
+      throw new Error("Résultats de scan manquants: scan_results");
+    }
+
+    if (!Array.isArray(response.structured_response.scan_results)) {
+      throw new Error("scan_results n'est pas un tableau");
+    }
+
+    if (response.structured_response.scan_results.length === 0) {
+      throw new Error("scan_results est un tableau vide");
+    }
+
+    // Validation individuelle des résultats
+    response.structured_response.scan_results.forEach((result: any, index: number) => {
+      if (!result.vulnerability_type) {
+        throw new Error(`Résultat ${index}: vulnerability_type manquant`);
+      }
+      if (!result.status) {
+        throw new Error(`Résultat ${index}: status manquant`);
+      }
+    });
+  }
+
+  /**
+   * Tentatives d'extraction JSON avec patterns améliorés
+   */
+  private attemptJsonExtraction(content: string): ClaudeResponse | null {
+    console.log(`🔧 Attempting JSON extraction from content length: ${content.length}`);
+
+    const jsonPatterns = [
+      // Pattern 1: JSON pur (commence par {)
+      {
+        pattern: /^\s*(\{[\s\S]*\})\s*$/,
+        name: "pure JSON",
+        priority: 1
+      },
+      // Pattern 2: Code block avec format ```json\n{...}\n```
+      {
+        pattern: /```json\s*\n(\{[\s\S]*?\})\s*\n```/,
+        name: "proper code block",
+        priority: 2
+      },
+      // Pattern 3: Code block avec format ```json{...}\n``` (problème courant)
+      {
+        pattern: /```json\s*(\{[\s\S]*?\})\s*```/,
+        name: "malformed code block",
+        priority: 3
+      },
+      // Pattern 4: JSON partiel commençant par structured_response
+      {
+        pattern: /"structured_response":\s*(\{[\s\S]*?\})/,
+        name: "partial JSON from structured_response",
+        priority: 4
+      },
+      // Pattern 5: Premier objet JSON trouvé
+      {
+        pattern: /(\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})/,
+        name: "first JSON object",
+        priority: 5
+      },
+      // Pattern 6: JSON entre guillemets si Claude l'a échappé
+      {
+        pattern: /"(\{[^"]*(?:\{[^"]*\}[^"]*)*\})"/,
+        name: "quoted JSON",
+        priority: 6
+      }
+    ];
+
+    // Trier par priorité
+    jsonPatterns.sort((a, b) => a.priority - b.priority);
+
+    for (const { pattern, name, priority } of jsonPatterns) {
+      try {
+        const match = content.match(pattern);
+        if (match) {
+          let extractedJson = match[1] || match[0];
+
+          // Nettoyage supplémentaire du JSON extrait
+          extractedJson = this.cleanExtractedJson(extractedJson);
+
+          console.log(`🔍 Trying ${name} pattern (priority: ${priority})`);
+          console.log(`🧪 Extracted JSON preview: ${extractedJson.substring(0, 100)}...`);
+
+          const claudeResponse = JSON.parse(extractedJson);
+          this.validateResponseStructure(claudeResponse);
+
+          console.log(`✅ JSON extraction successful using ${name} pattern`);
+          return claudeResponse;
+        }
+      } catch (error: any) {
+        console.warn(`⚠️ ${name} pattern extraction failed: ${error.message}`);
+        continue;
+      }
+    }
+
+    // Si aucun pattern ne fonctionne, essayer une approche plus radicale
+    console.log(`🚨 No pattern matched, trying aggressive extraction...`);
+    return this.aggressiveJsonExtraction(content);
+  }
+
+  /**
+   * Nettoyage du JSON extrait - version améliorée
+   */
+  private cleanExtractedJson(jsonString: string): string {
+    return jsonString
+      // Remplacer les guillemets simples par des guillemets doubles
+      .replace(/(\w+)\s*:\s*'([^']*)'/g, '$1: "$2"')
+      // Gérer les guillemets doubles mal échappés dans les chaînes
+      .replace(/"\s*:\s*"([^"]*)(")/g, '": "$1$2')
+      // Corriger les guillemets doubles cassés
+      .replace(/"([^"]*)"([^":,}\]])/g, '"$1"$2')
+      // Nettoyer les espaces excessifs
+      .replace(/\s+/g, ' ')
+      // Nettoyer les virgules en fin d'objet/tableau
+      .replace(/,(\s*[}\]])/g, '$1')
+      // Échapper les caractères spéciaux non échappés dans les valeurs
+      .replace(/(\w+):\s*([^",{}\[\]\s]+)(?=\s*[,\}])/g, (match, key, value) => {
+        // Échapper les guillemets internes non échappés
+        const escapedValue = value.replace(/"/g, '\\"');
+        return `${key}: "${escapedValue}"`;
+      })
+      .trim();
+  }
+
+  /**
+   * Extraction JSON agressive en dernier recours
+   */
+  private aggressiveJsonExtraction(content: string): ClaudeResponse | null {
+    try {
+      // Chercher toutes les accolades ouvrantes et fermantes
+      const openBraces = [];
+      const closeBraces = [];
+
+      for (let i = 0; i < content.length; i++) {
+        if (content[i] === '{') openBraces.push(i);
+        if (content[i] === '}') closeBraces.push(i);
+      }
+
+      if (openBraces.length > 0 && closeBraces.length > 0) {
+        // Prendre la première accolade ouvrante et la dernière fermante
+        const start = openBraces[0];
+        const end = closeBraces[closeBraces.length - 1];
+
+        if (start < end) {
+          const extractedJson = content.substring(start, end + 1);
+          const cleanedJson = this.cleanExtractedJson(extractedJson);
+
+          console.log(`🔧 Aggressive extraction: ${cleanedJson.substring(0, 100)}...`);
+
+          const claudeResponse = JSON.parse(cleanedJson);
+          this.validateResponseStructure(claudeResponse);
+
+          console.log(`✅ Aggressive JSON extraction successful`);
+          return claudeResponse;
+        }
+      }
+    } catch (error: any) {
+      console.warn(`⚠️ Aggressive extraction failed: ${error.message}`);
+    }
+
+    return null;
+  }
+
+  /**
+   * Génération de détails d'erreur pour debugging
+   */
+  private generateParsingErrorDetails(content: string, originalError: any): string {
+    const preview = content.substring(0, 200).replace(/\n/g, '\\n');
+    const contentLength = content.length;
+
+    const details = {
+      originalError: originalError.message,
+      contentLength,
+      preview: `${preview}${contentLength > 200 ? '...' : ''}`,
+      containsJson: content.includes('{') && content.includes('}'),
+      containsCodeBlock: content.includes('```'),
+      timestamp: new Date().toISOString()
+    };
+
+    return JSON.stringify(details, null, 2);
   }
 
   /**
@@ -228,8 +415,8 @@ export class EnhancedClaudeService {
       }
     }
 
-    // Retourner des résultats par défaut en cas d'échec total
-    return this.getDefaultResults(selectedVulnerabilities, lastError);
+    // En cas d'échec total, lever une erreur au lieu de retourner des résultats aléatoires
+    throw new Error(`Échec total de l'API Claude pour ${url}: ${lastError?.message || 'Erreur inconnue'}`);
   }
 
   /**
@@ -250,36 +437,7 @@ export class EnhancedClaudeService {
     }
   }
 
-  /**
-   * Résultats par défaut en cas d'échec
-   */
-  private getDefaultResults(vulnerabilities: string[], error: any): ClaudeScanResult[] {
-    console.error(`Generating default results for ${vulnerabilities.length} vulnerabilities due to error:`, error.message);
-
-    return vulnerabilities.map(vulnId => {
-      const vuln = owaspVulnerabilities.find(v => v.id === vulnId);
-      return {
-        vulnerability_type: vulnId,
-        status: "failed" as const,
-        structured_data: {
-          confidence: 0.05, // Très faible confiance
-          description: `Unable to analyze ${vuln?.name || vulnId}: ${error.message}`,
-          evidence: [`API Error: ${error.message}`],
-          recommendations: [
-            "Check your internet connection",
-            "Try the scan again later",
-            "Contact support if the problem persists"
-          ],
-          technical_details: {
-            original_error: error.message,
-            error_type: error.name || 'Unknown',
-            timestamp: new Date().toISOString()
-          },
-          severity: "medium" as const
-        }
-      };
-    });
-  }
+  // Plus de résultats par défaut - les erreurs sont maintenant levées comme des exceptions
 
   /**
    * Fonction de sleep utilitaire
@@ -289,7 +447,7 @@ export class EnhancedClaudeService {
   }
 
   /**
-   * Construction du prompt amélioré
+   * Construction du prompt amélioré avec format JSON strict
    */
   private buildScanPrompt(url: string, selectedVulnerabilities: string[]): string {
     const vulnList = selectedVulnerabilities.map(vulnId => {
@@ -304,40 +462,56 @@ URL À ANALYSER: ${url}
 VULNÉRABILITÉS À TESTER (${selectedVulnerabilities.length}):
 ${vulnList}
 
-FORMAT DE RÉPONSE OBLIGATOIRE (JSON UNIQUEMENT):
+🔴 FORMAT DE RÉPONSE OBLIGATOIRE - RETOURNE UNIQUEMENT CE JSON EXACT:
+
 {
   "structured_response": {
     "scan_results": [
       {
         "vulnerability_type": "A01: Broken Access Control",
-        "status": "passed" ou "failed",
+        "status": "passed",
         "structured_data": {
           "confidence": 0.95,
-          "description": "Description technique détaillée",
+          "description": "Description technique détaillée du test effectué",
           "evidence": ["preuve spécifique 1", "preuve spécifique 2"],
           "recommendations": ["action corrective 1", "action corrective 2"],
           "technical_details": {
-            "test_method": "méthode utilisée",
+            "test_method": "méthode de test utilisée",
             "affected_components": ["composants affectés"],
-            "remediation_complexity": "low|medium|high"
+            "remediation_complexity": "low",
+            "cwe_id": "CWE-XXX",
+            "cvss_score": 7.5
           },
-          "severity": "low|medium|high|critical"
+          "severity": "medium"
         }
       }
     ]
   }
 }
 
-INSTRUCTIONS CRITIQUES:
-1. Analyse CHAQUE vulnérabilité demandée individuellement
-2. Fournis des preuves techniques spécifiques (headers, réponses, codes)
-3. Sois honnête sur les limites de ton analyse automatisée
-4. Donne des recommandations ACTIONNABLES avec priorités
-5. Évalue la confiance de tes résultats (0.1 à 1.0)
-6. Adapte l'analyse selon les options choisies
-7. RETOURNE UNIQUEMENT LE JSON - aucun texte supplémentaire
+🚨 INSTRUCTIONS CRITIQUES - À SUIVRE IMPÉRATIVEMENT:
 
-Commence ton analyse maintenant.`;
+1️⃣ FORMAT UNIQUEMENT JSON - AUCUN TEXTE AVANT OU APRÈS
+2️⃣ PAS DE CODE BLOCKS (```json) - JSON PUR SEULEMENT
+3️⃣ Commence TA RÉPONSE DIRECTEMENT PAR { et termine par }
+4️⃣ Le status doit être EXACTEMENT "passed" ou "failed"
+5️⃣ La severity doit être EXACTEMENT "low", "medium", "high", ou "critical"
+6️⃣ Confidence doit être un nombre entre 0.1 et 1.0
+7️⃣ Evidence et recommendations doivent être des tableaux de chaînes
+8️⃣ Analyse CHAQUE vulnérabilité demandée individuellement
+9️⃣ Fournis des preuves techniques réelles et spécifiques
+10️⃣ Sois précis dans tes évaluations de sécurité
+
+⚠️ ERREURS À ÉVITER:
+- NE PAS ajouter "Voici le JSON:" ou d'autres introductions
+- NE PAS utiliser de code blocks avec ```
+- NE PAS ajouter de commentaires ou explications
+- NE PAS formater le JSON sur plusieurs lignes de manière inconsistante
+
+✅ EXEMPLE DE RÉPONSE CORRECTE:
+{"structured_response":{"scan_results":[{"vulnerability_type":"A01: Broken Access Control","status":"failed","structured_data":{"confidence":0.85,"description":"Test d'accès non autorisé réussi","evidence":["Réponse 200 sur endpoint protégé","Absence de token d'authentification"],"recommendations":["Implémenter l'authentification JWT","Ajouter des middlewares de sécurité"],"technical_details":{"test_method":"Requête directe sans authentification","affected_components":["/api/admin"],"remediation_complexity":"medium","cwe_id":"CWE-287","cvss_score":8.1},"severity":"high"}}]}}
+
+Analyse maintenant:`;
   }
 
   /**
@@ -349,7 +523,7 @@ Commence ton analyse maintenant.`;
   }
 
   /**
-   * Analyse complète du site web avec calcul de score de sécurité
+   * Analyse complète du site web avec détection de vulnérabilités
    */
   async analyzeWebsite(request: {
     url: string;
@@ -373,7 +547,12 @@ Commence ton analyse maintenant.`;
       // Scanner le site web
       const scanResults = await this.scanWebsite(request.url, request.vulnerabilities);
 
-      // Calculer le score de sécurité
+      // Validation des résultats
+      if (!scanResults || scanResults.length === 0) {
+        throw new Error('Aucun résultat de scan obtenu');
+      }
+
+      // Calculer le score de sécurité de manière déterministe
       const scoreData = this.calculateSecurityScore(scanResults);
 
       return {
@@ -384,15 +563,8 @@ Commence ton analyse maintenant.`;
     } catch (error) {
       console.error('Error analyzing website:', error);
 
-      // Retourner des résultats par défaut en cas d'erreur
-      const defaultResults = this.getDefaultResults(request.vulnerabilities, error);
-      const scoreData = this.calculateSecurityScore(defaultResults);
-
-      return {
-        scan_results: defaultResults,
-        score: scoreData.score,
-        summary: scoreData.summary
-      };
+      // En cas d'erreur, on lève une exception plutôt que de retourner des résultats aléatoires
+      throw new Error(`Échec de l'analyse du site ${request.url}: ${error instanceof Error ? error.message : 'Erreur inconnue'}`);
     }
   }
 
@@ -431,10 +603,10 @@ Commence ton analyse maintenant.`;
       }
     });
 
-    // Calcul du score de sécurité (0-100)
+    // Calcul du score de sécurité déterministe (0-100)
     let score = 100;
 
-    // Pénalités par sévérité
+    // Pénalités fixes par sévérité - valeurs déterministes
     const penalties = {
       critical: 25,  // -25 points par vulnérabilité critique
       high: 15,      // -15 points par vulnérabilité élevée
@@ -442,18 +614,22 @@ Commence ton analyse maintenant.`;
       low: 3         // -3 points par vulnérabilité faible
     };
 
-    // Appliquer les pénalités
-    score -= summary.critical * penalties.critical;
-    score -= summary.high * penalties.high;
-    score -= summary.medium * penalties.medium;
-    score -= summary.low * penalties.low;
+    // Appliquer les pénalités de manière déterministe
+    score = Math.max(0, score - (summary.critical * penalties.critical));
+    score = Math.max(0, score - (summary.high * penalties.high));
+    score = Math.max(0, score - (summary.medium * penalties.medium));
+    score = Math.max(0, score - (summary.low * penalties.low));
 
-    // Bonus pour les tests réussis
-    const passedBonus = Math.floor((summary.passed / summary.total) * 10);
-    score += passedBonus;
+    // Bonus pour les tests réussis - calcul déterministe
+    if (summary.total > 0) {
+      const passedBonus = Math.floor((summary.passed / summary.total) * 10);
+      score = Math.min(100, score + passedBonus);
+    }
 
-    // Assurer que le score reste entre 0 et 100
+    // Validation finale du score
     score = Math.max(0, Math.min(100, score));
+
+    console.log(`📊 Score calculation: ${summary.critical} critical, ${summary.high} high, ${summary.medium} medium, ${summary.low} low => Final score: ${score}`);
 
     return { score, summary };
   }

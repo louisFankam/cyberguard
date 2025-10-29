@@ -33,9 +33,9 @@ export default function NewScanPage() {
     queryKey: ["/api/scans", createdScanId],
     enabled: !!createdScanId && showProgressModal,
     refetchInterval: (query) => {
-      // Rafraîchir toutes les 2 secondes si le scan est en cours
+      // Rafraîchir toutes les 2 secondes si le scan est en cours ou pending
       const data = query.state.data;
-      return data?.status === "running" ? 2000 : false;
+      return (data?.status === "running" || data?.status === "pending") ? 2000 : false;
     },
   });
 
@@ -60,10 +60,23 @@ export default function NewScanPage() {
         setCurrentStep(owaspSteps[stepIndex]);
       }
 
-      // Auto-redirection vers la page de progression si le scan est en cours
-      if (scanData.status === "running" && window.location.pathname === "/new-scan") {
-        setLocation(`/scan/${createdScanId}/progress`);
-        setShowProgressModal(false);
+      // Auto-redirection vers la page de progression UNIQUEMENT si le scan vient de démarrer
+      // Évite les redirections intempestives quand le scan est déjà en cours
+      if (scanData.status === "running" && window.location.pathname === "/new-scan" && scanData.progress <= 5) {
+        setTimeout(() => {
+          setLocation(`/scan/${createdScanId}/progress`);
+          setShowProgressModal(false);
+        }, 1000); // Délai d'1 seconde pour laisser le temps à l'animation de démarrer
+      }
+
+      // Forcer la fermeture de la modal si le scan est terminé ou échoué
+      if ((scanData.status === "completed" || scanData.status === "failed") && showProgressModal) {
+        setTimeout(() => {
+          setShowProgressModal(false);
+          if (scanData.status === "completed") {
+            setLocation(`/scan/${createdScanId}/report`);
+          }
+        }, 2000); // Laisser 2 secondes pour voir l'animation de fin
       }
     }
   }, [scanData, createdScanId, setLocation]);

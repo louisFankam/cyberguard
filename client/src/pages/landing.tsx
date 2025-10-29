@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Shield, Bot, Clock, FileText, Smartphone, Lock, Check, Star, Zap, Crown } from "lucide-react";
 import { DEFAULT_PLANS } from "@shared/schema";
-
+import logo from '../public/logo-kora.png';
 export default function LandingPage() {
   const features = [
     {
@@ -58,10 +58,7 @@ export default function LandingPage() {
         <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center space-x-2">
-              <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
-                <Shield className="h-6 w-6 text-primary-foreground" />
-              </div>
-              <span className="text-xl font-bold gradient-text">CyberGuard AI</span>
+              <span className="text-xl font-bold gradient-text">KORA SHIELD </span>
             </div>
             
             <div className="hidden md:flex items-center space-x-8">
