@@ -125,7 +125,11 @@ export default function Sidebar({ className, collapsed = false }: SidebarProps) 
             <div className="flex-1 min-w-0">
               <p className="text-xs sm:text-sm font-medium truncate" data-testid="text-user-name">{user.name}</p>
               <p className="text-xs text-muted-foreground truncate hidden sm:block" data-testid="text-user-email">{user.email}</p>
-              <p className="text-xs text-xs text-red-500 truncate font-bold">Rôle: {user.role}</p>
+              <p className="text-xs text-xs text-blue-500 truncate font-bold">
+                {user.role === 'admin' ? 'Administrateur' :
+                 user.role === 'analyst' ? 'Analyste Sécurité' :
+                 user.role === 'premium' ? 'Premium' : 'Membre'}
+              </p>
             </div>
           </div>
         )}

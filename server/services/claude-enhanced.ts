@@ -452,7 +452,7 @@ export class EnhancedClaudeService {
   private buildScanPrompt(url: string, selectedVulnerabilities: string[]): string {
     const vulnList = selectedVulnerabilities.map(vulnId => {
       const vuln = owaspVulnerabilities.find(v => v.id === vulnId);
-      return vuln ? `${vulnId}: ${vuln.name}` : vulnId;
+      return vuln ? `${vulnId}: ${vuln.name} - ${vuln.description}` : vulnId;
     }).join('\n');
 
     return `Tu es un expert en cybersécurité spécialisé dans les tests OWASP Top 10 avec 15 ans d'expérience.

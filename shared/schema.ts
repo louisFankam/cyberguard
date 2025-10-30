@@ -7,7 +7,7 @@ export const userSchema = z.object({
   password: z.string(),
   name: z.string(),
   company: z.string().optional(),
-  role: z.enum(["admin", "analyst", "premium", "basic"]).default("basic"),
+  role: z.enum(["admin", "analyst", "premium"]).default("premium"),
   isActive: z.boolean().default(true),
   lastLogin: z.date().optional(),
   scanCount: z.number().default(0),
@@ -89,16 +89,16 @@ export const insertScanSchema = z.object({
 });
 
 export const owaspVulnerabilities = [
-  { id: "A01", name: "Broken Access Control", description: "Restrictions on what authenticated users are allowed to do are often not properly enforced." },
-  { id: "A02", name: "Cryptographic Failures", description: "Failures related to cryptography which often leads to sensitive data exposure." },
-  { id: "A03", name: "Injection", description: "Application is vulnerable to injection when user-supplied data is not validated, filtered, or sanitized." },
-  { id: "A04", name: "Insecure Design", description: "Risks related to design flaws and architectural weaknesses." },
-  { id: "A05", name: "Security Misconfiguration", description: "Security misconfiguration is a result of insecure default configurations." },
-  { id: "A06", name: "Vulnerable and Outdated Components", description: "Components with known vulnerabilities may undermine application defenses." },
-  { id: "A07", name: "Identification and Authentication Failures", description: "Application functions related to authentication and session management." },
-  { id: "A08", name: "Software and Data Integrity Failures", description: "Code and infrastructure that does not protect against integrity violations." },
-  { id: "A09", name: "Security Logging and Monitoring Failures", description: "Insufficient logging and monitoring coupled with missing or ineffective integration." },
-  { id: "A10", name: "Server-Side Request Forgery", description: "SSRF flaws occur whenever a web application is fetching a remote resource without validating the user-supplied URL." },
+  { id: "A01", name: "Contrôle d'Accès Corrompu", description: "Les restrictions sur ce que les utilisateurs authentifiés sont autorisés à faire ne sont souvent pas correctement appliquées." },
+  { id: "A02", name: "Défailles Cryptographiques", description: "Les défaillances liées à la cryptographie entraînent souvent une exposition de données sensibles." },
+  { id: "A03", name: "Injection", description: "L'application est vulnérable à l'injection lorsque les données fournies par l'utilisateur ne sont pas validées, filtrées ou assainies." },
+  { id: "A04", name: "Conception Insecure", description: "Risques liés aux failles de conception et aux faiblesses architecturales." },
+  { id: "A05", name: "Mauvaise Configuration de Sécurité", description: "La mauvaise configuration de sécurité résulte de configurations par défaut non sécurisées." },
+  { id: "A06", name: "Composants Vulnérables et Obsolètes", description: "Les composants avec des vulnérabilités connues peuvent compromettre les défenses de l'application." },
+  { id: "A07", name: "Défaillances d'Identification et d'Authentification", description: "Fonctions d'application liées à l'authentification et à la gestion des sessions." },
+  { id: "A08", name: "Défaillances d'Intégrité des Logiciels et des Données", description: "Code et infrastructure qui ne protègent pas contre les violations d'intégrité." },
+  { id: "A09", name: "Défaillances de Journalisation et de Surveillance Sécurité", description: "Journalisation et surveillance insuffisantes couplées à une intégration manquante ou inefficace." },
+  { id: "A10", name: "Falsification de Requête Côté Serveur (SSRF)", description: "Les failles SSRF se produisent lorsqu'une application web récupère une ressource distante sans valider l'URL fournie par l'utilisateur." },
 ] as const;
 
 // Schémas pour l'administration
@@ -158,8 +158,7 @@ export type AdminConfig = z.infer<typeof adminConfigSchema>;
 export enum UserRole {
   ADMIN = 'admin',
   ANALYST = 'analyst',
-  PREMIUM = 'premium',
-  BASIC = 'basic'
+  PREMIUM = 'premium'
 }
 
 export interface AdminPermissions {
@@ -276,25 +275,6 @@ export type UserWithSubscription = z.infer<typeof userWithSubscriptionSchema>;
 // Plans prédéfinis
 export const DEFAULT_PLANS: Partial<SubscriptionPlan>[] = [
   {
-    name: "Starter",
-    description: "Perfect for individuals and small projects",
-    price: 0,
-    currency: "USD",
-    billingCycle: "monthly",
-    features: [
-      "5 security scans per month",
-      "100 API calls per month",
-      "Basic vulnerability detection",
-      "Email support",
-      "7-day report retention"
-    ],
-    maxScans: 5,
-    maxApiCalls: 100,
-    maxFileSize: 10,
-    supportLevel: "basic",
-    sortOrder: 1,
-  },
-  {
     name: "Professional",
     description: "Ideal for professionals and growing teams",
     price: 29,
@@ -313,7 +293,7 @@ export const DEFAULT_PLANS: Partial<SubscriptionPlan>[] = [
     maxApiCalls: 1000,
     maxFileSize: 50,
     supportLevel: "priority",
-    sortOrder: 2,
+    sortOrder: 1,
   },
   {
     name: "Enterprise",
@@ -336,6 +316,6 @@ export const DEFAULT_PLANS: Partial<SubscriptionPlan>[] = [
     maxApiCalls: 5000,
     maxFileSize: 500,
     supportLevel: "premium",
-    sortOrder: 3,
+    sortOrder: 2,
   }
 ];
