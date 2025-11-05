@@ -7,7 +7,7 @@ export const userSchema = z.object({
   password: z.string(),
   name: z.string(),
   company: z.string().optional(),
-  role: z.enum(["admin", "analyst", "premium"]).default("premium"),
+  role: z.enum(["admin", "analyst", "premium", "basic"]).default("basic"),
   isActive: z.boolean().default(true),
   lastLogin: z.date().optional(),
   scanCount: z.number().default(0),

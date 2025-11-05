@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Shield, Bot, Clock, FileText, Smartphone, Lock, Check, Star, Zap, Crown } from "lucide-react";
 import { DEFAULT_PLANS } from "@shared/schema";
-import logo from '../public/logo-kora.png';
 export default function LandingPage() {
   const features = [
     {
@@ -58,7 +57,10 @@ export default function LandingPage() {
         <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center space-x-2">
-              <span className="text-xl font-bold gradient-text">KORA SHIELD </span>
+              <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
+                <Shield className="h-5 w-5 text-primary-foreground" />
+              </div>
+              <span className="text-xl font-bold gradient-text">CyberGuard AI</span>
             </div>
             
             <div className="hidden md:flex items-center space-x-8">
@@ -236,7 +238,13 @@ export default function LandingPage() {
                 </div>
 
                 <ul className="space-y-3 mb-8 flex-1">
-                  {DEFAULT_PLANS[0].features?.map((feature, index) => (
+                  {[
+                    "3 security scans per month",
+                    "Basic vulnerability detection", 
+                    "Email support",
+                    "7-day report retention",
+                    "Community forum access"
+                  ].map((feature, index) => (
                     <li key={index} className="flex items-center space-x-3">
                       <Check className="h-5 w-5 text-primary flex-shrink-0" />
                       <span className="text-sm">{feature}</span>
@@ -265,8 +273,8 @@ export default function LandingPage() {
               <CardContent className="p-8 h-full flex flex-col">
                 <div className="flex items-center justify-between mb-6">
                   <div>
-                    <h3 className="text-2xl font-bold mb-2">Professional</h3>
-                    <p className="text-muted-foreground text-sm">Idéal pour les professionnels</p>
+                    <h3 className="text-2xl font-bold mb-2">{DEFAULT_PLANS[0]?.name || "Professional"}</h3>
+                    <p className="text-muted-foreground text-sm">{DEFAULT_PLANS[0]?.description || "Idéal pour les professionnels"}</p>
                   </div>
                   <div className="w-12 h-12 bg-primary/20 rounded-lg flex items-center justify-center">
                     <Zap className="h-6 w-6 text-primary" />
@@ -275,14 +283,14 @@ export default function LandingPage() {
 
                 <div className="mb-6">
                   <div className="flex items-baseline">
-                    <span className="text-4xl font-bold">$29</span>
+                    <span className="text-4xl font-bold">${DEFAULT_PLANS[0]?.price || 29}</span>
                     <span className="text-muted-foreground text-sm">/mois</span>
                   </div>
                   <p className="text-sm text-muted-foreground">Facturé mensuellement</p>
                 </div>
 
                 <ul className="space-y-3 mb-8 flex-1">
-                  {DEFAULT_PLANS[1].features?.map((feature, index) => (
+                  {DEFAULT_PLANS[0]?.features?.map((feature, index) => (
                     <li key={index} className="flex items-center space-x-3">
                       <Check className="h-5 w-5 text-primary flex-shrink-0" />
                       <span className="text-sm">{feature}</span>
@@ -301,8 +309,8 @@ export default function LandingPage() {
               <CardContent className="p-8 h-full flex flex-col">
                 <div className="flex items-center justify-between mb-6">
                   <div>
-                    <h3 className="text-2xl font-bold mb-2">Enterprise</h3>
-                    <p className="text-muted-foreground text-sm">Solution complète entreprise</p>
+                    <h3 className="text-2xl font-bold mb-2">{DEFAULT_PLANS[1]?.name || "Enterprise"}</h3>
+                    <p className="text-muted-foreground text-sm">{DEFAULT_PLANS[1]?.description || "Solution complète entreprise"}</p>
                   </div>
                   <div className="w-12 h-12 bg-secondary/20 rounded-lg flex items-center justify-center">
                     <Crown className="h-6 w-6 text-secondary" />
@@ -311,14 +319,14 @@ export default function LandingPage() {
 
                 <div className="mb-6">
                   <div className="flex items-baseline">
-                    <span className="text-4xl font-bold">$99</span>
+                    <span className="text-4xl font-bold">${DEFAULT_PLANS[1]?.price || 99}</span>
                     <span className="text-muted-foreground text-sm">/mois</span>
                   </div>
                   <p className="text-sm text-muted-foreground">Facturé mensuellement</p>
                 </div>
 
                 <ul className="space-y-3 mb-8 flex-1">
-                  {DEFAULT_PLANS[2].features?.map((feature, index) => (
+                  {DEFAULT_PLANS[1]?.features?.map((feature, index) => (
                     <li key={index} className="flex items-center space-x-3">
                       <Check className="h-5 w-5 text-secondary flex-shrink-0" />
                       <span className="text-sm">{feature}</span>
